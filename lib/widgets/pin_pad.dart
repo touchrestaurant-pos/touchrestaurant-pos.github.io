@@ -178,31 +178,47 @@ class _PinPadDialogState extends State<_PinPadDialog> {
   }
 }
 
+/// Why a PIN is not acceptable, or null when it is fine.
+String? pinProblem(String pin) {
+  if (!QuickPins.validFormat(pin)) return 'Use 4 to 6 digits only.';
+  if (RegExp(r'^(\d)\1+$').hasMatch(pin) || '0123456789'.contains(pin) || '9876543210'.contains(pin)) {
+    return 'That PIN is too easy to guess. Choose another.';
+  }
+  return null;
+}
+
 /// Lets the signed-in person choose a PIN for quick sign-in on this device.
 /// Returns true when a PIN was saved.
-Future<bool> showSetSignInPinDialog(BuildContext context, {bool offer = false}) async {
+///
+/// With [forUid] and [forProfile] a manager sets the PIN for another staff
+/// member on this till (store-database mode only).
+Future<bool> showSetSignInPinDialog(BuildContext context,
+    {String? forUid, Map<String, dynamic>? forProfile}) async {
   final auth = AuthService.instance;
-  final uid = auth.currentUserId;
-  final profile = auth.profile;
+  final uid = forUid ?? auth.currentUserId;
+  final profile = forProfile ?? auth.profile;
   if (uid == null || profile == null) return false;
+  final other = uid != auth.currentUserId;
   final one = TextEditingController();
   final two = TextEditingController();
   String? error;
-  var dontAsk = false;
   final saved = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => AlertDialog(
-        title: Text(offer
-            ? 'Sign in faster next time?'
+        title: Text(other
+            ? 'Sign-in PIN for ${profile['full_name'] ?? 'this person'}'
             : (QuickPins.hasPin(uid) ? 'Change my sign-in PIN' : 'Set my sign-in PIN')),
         content: SizedBox(
           width: 380,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text(
-                'Choose a PIN for this till. Next time, tap your name on the sign-in screen and type the PIN '
-                'instead of your password. Use "Lock till" when you step away.',
-                style: TextStyle(color: Brand.muted)),
+            Text(
+                other
+                    ? 'This PIN works on this till only. ${profile['full_name'] ?? 'They'} taps their name on the sign-in screen '
+                        'and types the PIN instead of the password. Tell them the PIN; they can change it later from the account menu.'
+                    : 'Choose a PIN for this till. Next time, tap your name on the sign-in screen and type the PIN '
+                        'instead of your password. Use "Lock till" when you step away.',
+                style: const TextStyle(color: Brand.muted)),
             const SizedBox(height: 10),
             TextField(
                 controller: one,
@@ -221,26 +237,15 @@ Future<bool> showSetSignInPinDialog(BuildContext context, {bool offer = false}) 
                 decoration: const InputDecoration(labelText: 'Type it again', counterText: '')),
             if (error != null)
               Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Brand.red))),
-            if (offer)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: dontAsk,
-                onChanged: (v) => set(() => dontAsk = v ?? false),
-                title: const Text("Don't ask me again on this till"),
-              ),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(offer ? 'Not now' : 'Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
-              if (!QuickPins.validFormat(one.text)) {
-                set(() => error = 'Use 4 to 6 digits only.');
-                return;
-              }
-              if (RegExp(r'^(\d)\1+$').hasMatch(one.text) || '0123456789'.contains(one.text) || '9876543210'.contains(one.text)) {
-                set(() => error = 'That PIN is too easy to guess. Choose another.');
+              final problem = pinProblem(one.text);
+              if (problem != null) {
+                set(() => error = problem);
                 return;
               }
               if (one.text != two.text) {
@@ -255,22 +260,18 @@ Future<bool> showSetSignInPinDialog(BuildContext context, {bool offer = false}) 
       ),
     ),
   );
-  if (saved != true) {
-    if (offer && dontAsk) {
-      final off = (LocalStore.getMeta('pin_offer_off') as List?)?.map((e) => '$e').toList() ?? <String>[];
-      await LocalStore.setMeta('pin_offer_off', [...off, '${DbProfiles.activeName}|$uid']);
-    }
-    return false;
-  }
+  if (saved != true) return false;
   String? session;
-  if (!DbProfiles.isPostgres) {
+  if (!DbProfiles.isPostgres && !other) {
     final s = Supabase.instance.client.auth.currentSession;
     if (s != null) session = jsonEncode(s.toJson());
   }
   await QuickPins.setPin(uid, one.text, profile, session: session);
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('PIN saved. Use "Lock till" in the account menu when you step away.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(other
+            ? 'PIN saved for ${profile['full_name'] ?? 'this person'} on this till.'
+            : 'PIN saved. Use "Lock till" in the account menu when you step away.')));
   }
   return true;
 }

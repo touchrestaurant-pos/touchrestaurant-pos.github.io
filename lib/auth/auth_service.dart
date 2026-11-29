@@ -134,10 +134,6 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  /// Set after a password sign-in by someone with no PIN on this device, so the
-  /// app can offer to set one.
-  bool offerPin = false;
-
   /// Returns null on success, otherwise a message to show the user.
   Future<String?> signIn(String login, String password) async {
     final err = DbProfiles.isPostgres
@@ -145,12 +141,10 @@ class AuthService extends ChangeNotifier {
         : await _signInSupabase(login, password);
     if (err == null) {
       final uid = currentUserId;
-      final off = (LocalStore.getMeta('pin_offer_off') as List?)?.map((e) => '$e').toSet() ?? const <String>{};
       if (uid != null && QuickPins.hasPin(uid)) {
         await QuickPins.saveProfile(uid, profile!);
         await _rememberSession();
       }
-      offerPin = uid != null && !QuickPins.hasPin(uid) && !off.contains('${DbProfiles.activeName}|$uid');
     }
     return err;
   }

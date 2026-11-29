@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_service.dart';
+import '../auth/quick_pin.dart';
+import '../widgets/pin_pad.dart';
 import '../data/app_db.dart';
 import '../data/db_profiles.dart';
 import '../data/local_store.dart';
@@ -94,6 +97,8 @@ Future<String?> _callStaffFunctionLocal(Map<String, dynamic> body) async {
 class StaffScreen extends StatelessWidget {
   const StaffScreen({super.key});
 
+  static final _pinTick = ValueNotifier<int>(0);
+
   Future<void> _add(BuildContext context) async {
     final created = await showDialog<bool>(
         context: context, builder: (_) => const _AddStaffDialog());
@@ -127,6 +132,32 @@ class StaffScreen extends StatelessWidget {
     }
   }
 
+  /// Sign-in PIN for this till. In store-database mode a manager can set one for anyone;
+  /// in cloud mode a person can only set their own (it needs their own sign-in).
+  Future<void> _pin(BuildContext context, Map<String, dynamic> s, bool isMe) async {
+    if (!DbProfiles.isPostgres && !isMe) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${s['full_name']} sets their own PIN: sign in on this till, then open the account menu > Set my sign-in PIN.')));
+      return;
+    }
+    await showSetSignInPinDialog(context, forUid: '${s['id']}', forProfile: Map<String, dynamic>.from(s));
+  }
+
+  Future<void> _removePin(BuildContext context, Map<String, dynamic> s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remove PIN for ${s['full_name']}?'),
+        content: const Text('They will sign in with their username and password again on this till.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove PIN')),
+        ],
+      ),
+    );
+    if (ok == true) await QuickPins.forget('${s['id']}');
+  }
+
   Future<void> _save(Map<String, dynamic> row) async {
     await LocalStore.upsert('staff_profiles', row);
     SyncService.instance.refreshAll();
@@ -137,7 +168,7 @@ class StaffScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = (AuthService.instance.profile?['id'] ?? '') as String;
     return ListenableBuilder(
-      listenable: SyncService.instance,
+      listenable: Listenable.merge([SyncService.instance, _pinTick]),
       builder: (context, _) {
         final staff = LocalStore.rows('staff_profiles')
           ..sort((a, b) => '${a['full_name']}'
@@ -165,7 +196,7 @@ class StaffScreen extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                  'Staff sign in with a username and password. If someone forgets their password, set a new one here. Changes here are saved straight to the store database.',
+                  'Staff sign in with a username and password. You can also give each person a quick sign-in PIN for this till. If someone forgets their password, set a new one here. Changes here are saved straight to the store database.',
                   style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 16),
               Expanded(
@@ -196,6 +227,13 @@ class StaffScreen extends StatelessWidget {
                                           : 'Username: $username',
                                       style: const TextStyle(
                                           color: Brand.muted, fontSize: 12)),
+                                  Text(
+                                      QuickPins.hasPin('${s['id']}')
+                                          ? 'Sign-in PIN set on this till'
+                                          : 'No sign-in PIN on this till',
+                                      style: TextStyle(
+                                          color: QuickPins.hasPin('${s['id']}') ? Brand.green : Brand.muted,
+                                          fontSize: 12)),
                                   if (!active)
                                     const Text('Switched off',
                                         style: TextStyle(color: Brand.red, fontSize: 12)),
@@ -223,6 +261,23 @@ class StaffScreen extends StatelessWidget {
                                 onPressed: () => _permissions(context, s),
                                 icon: const Icon(Icons.shield_outlined, size: 20),
                                 label: const Text('Permissions'),
+                              ),
+                            TextButton.icon(
+                              onPressed: () async {
+                                await _pin(context, s, isMe);
+                                _pinTick.value++;
+                              },
+                              icon: const Icon(Icons.pin_outlined, size: 20),
+                              label: Text(QuickPins.hasPin('${s['id']}') ? 'Change PIN' : 'Set PIN'),
+                            ),
+                            if (QuickPins.hasPin('${s['id']}'))
+                              IconButton(
+                                tooltip: 'Remove sign-in PIN',
+                                onPressed: () async {
+                                  await _removePin(context, s);
+                                  _pinTick.value++;
+                                },
+                                icon: const Icon(Icons.close, size: 18),
                               ),
                             TextButton.icon(
                               onPressed: () => _reset(context, s),
@@ -262,6 +317,8 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   final _name = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _pin = TextEditingController();
+  final _pin2 = TextEditingController();
   String _role = 'cashier';
   bool _busy = false;
   String? _error;
@@ -271,6 +328,8 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     _name.dispose();
     _username.dispose();
     _password.dispose();
+    _pin.dispose();
+    _pin2.dispose();
     super.dispose();
   }
 
@@ -289,6 +348,18 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
       setState(() => _error = 'Password must be at least 6 characters.');
       return;
     }
+    final wantPin = DbProfiles.isPostgres && _pin.text.isNotEmpty;
+    if (wantPin) {
+      final problem = pinProblem(_pin.text);
+      if (problem != null) {
+        setState(() => _error = problem);
+        return;
+      }
+      if (_pin.text != _pin2.text) {
+        setState(() => _error = 'The two PINs do not match.');
+        return;
+      }
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -302,7 +373,15 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     });
     if (!mounted) return;
     if (error == null) {
-      Navigator.pop(context, true);
+      if (wantPin) {
+        // Their quick sign-in PIN on this till is the one chosen here.
+        try {
+          final rows = await AuthService.instance.pgClient!
+              .query('SELECT * FROM public.staff_profiles WHERE username ILIKE @u', {'u': user});
+          if (rows.isNotEmpty) await QuickPins.setPin('${rows.first['id']}', _pin.text, rows.first);
+        } catch (_) {/* the PIN can still be set from the staff list */}
+      }
+      if (mounted) Navigator.pop(context, true);
     } else {
       setState(() {
         _busy = false;
@@ -337,6 +416,27 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                   decoration: const InputDecoration(
                       labelText: 'Password (at least 6 characters)')),
               const SizedBox(height: 12),
+              if (DbProfiles.isPostgres) ...[
+                TextField(
+                    controller: _pin,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                        labelText: 'Sign-in PIN for this till (4 to 6 digits)',
+                        helperText: 'Optional. This is the PIN they tap in with on the sign-in screen.',
+                        counterText: '')),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: _pin2,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 6,
+                    decoration: const InputDecoration(labelText: 'Type the PIN again', counterText: '')),
+                const SizedBox(height: 12),
+              ],
               DropdownButtonFormField<String>(
                 value: _role,
                 decoration: const InputDecoration(labelText: 'Role'),

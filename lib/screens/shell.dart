@@ -54,18 +54,6 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  @override
-  void initState() {
-    super.initState();
-    // Someone who just signed in with a password and has no PIN here: offer one.
-    if (AuthService.instance.offerPin) {
-      AuthService.instance.offerPin = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showSetSignInPinDialog(context, offer: true).then((_) => setState(() {}));
-      });
-    }
-  }
-
   /// Unsent sales are saved under the person who made them, so warn before someone else signs in over them.
   Future<void> _confirmLogout(BuildContext context, AuthService auth) async {
     if (LocalStore.pendingCount > 0) {
