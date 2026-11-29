@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
+import '../widgets/wallpaper_slideshow.dart';
 
 import '../theme.dart';
 import 'display_client_io.dart' if (dart.library.js_interop) 'display_client_web.dart';
@@ -42,6 +46,8 @@ class _DisplayScreen extends StatefulWidget {
 
 class _DisplayScreenState extends State<_DisplayScreen> {
   Map<String, dynamic> _s = const {'mode': 'idle'};
+  List<Uint8List> _walls = const [];
+  int _wallSeconds = 8;
   Timer? _back;
   final _scroll = ScrollController();
 
@@ -52,6 +58,14 @@ class _DisplayScreenState extends State<_DisplayScreen> {
   }
 
   void _onState(Map<String, dynamic> s) {
+    if (s['mode'] == 'wallpapers') {
+      if (!mounted) return;
+      setState(() {
+        _walls = [for (final i in (s['images'] as List? ?? const [])) base64Decode('$i')];
+        _wallSeconds = ((s['seconds'] as num?) ?? 8).toInt();
+      });
+      return;
+    }
     _back?.cancel();
     if (s['mode'] == 'paid') {
       _back = Timer(const Duration(seconds: 10), () {
@@ -191,15 +205,27 @@ class _DisplayScreenState extends State<_DisplayScreen> {
         ]),
       );
     } else {
-      body = Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _logo(160 * k),
-          SizedBox(height: 28 * k),
-          Text('Welcome', style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: Colors.white)),
-          if (company.isNotEmpty)
-            Text(company, style: TextStyle(fontSize: 36 * k, color: Brand.gold, fontWeight: FontWeight.w600)),
-        ]),
-      );
+      final welcome = Column(mainAxisSize: MainAxisSize.min, children: [
+        _logo(160 * k),
+        SizedBox(height: 28 * k),
+        Text('Welcome', style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: Colors.white)),
+        if (company.isNotEmpty)
+          Text(company, style: TextStyle(fontSize: 36 * k, color: Brand.gold, fontWeight: FontWeight.w600)),
+      ]);
+      body = _walls.isEmpty
+          ? Center(child: welcome)
+          : Stack(fit: StackFit.expand, children: [
+              WallpaperSlideshow(images: _walls, seconds: _wallSeconds),
+              Container(color: const Color(0x66061433)),
+              Center(
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 56 * k, vertical: 32 * k),
+                  decoration: BoxDecoration(
+                      color: const Color(0xB31A2F6C), borderRadius: BorderRadius.circular(28 * k)),
+                  child: welcome,
+                ),
+              ),
+            ]);
     }
 
     return Scaffold(

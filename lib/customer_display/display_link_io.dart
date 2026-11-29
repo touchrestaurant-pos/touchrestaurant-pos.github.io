@@ -15,6 +15,7 @@ bool isEnabled() => supported && LocalStore.getMeta(_metaKey) == true;
 HttpServer? _server;
 final _clients = <WebSocket>[];
 String? _last;
+String? _lastWall;
 Process? _child;
 
 Future<void> setEnabled(bool on) async {
@@ -53,6 +54,7 @@ Future<void> open() async {
         }
         final ws = await WebSocketTransformer.upgrade(req);
         _clients.add(ws);
+        if (_lastWall != null) ws.add(_lastWall!);
         if (_last != null) ws.add(_last!);
         ws.listen((_) {}, onDone: () => _clients.remove(ws), onError: (_) => _clients.remove(ws));
       });
@@ -70,8 +72,12 @@ Future<void> open() async {
 
 void send(Map<String, dynamic> state) {
   final text = jsonEncode(state);
-  if (text == _last) return;
-  _last = text;
+  if (state['mode'] == 'wallpapers') {
+    _lastWall = text;
+  } else {
+    if (text == _last) return;
+    _last = text;
+  }
   for (final c in List<WebSocket>.of(_clients)) {
     try {
       c.add(text);

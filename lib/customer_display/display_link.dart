@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import '../data/media_store.dart';
 import '../data/repo.dart';
 import '../widgets/brand_mark.dart';
 import 'display_link_io.dart' if (dart.library.js_interop) 'display_link_web.dart' as impl;
@@ -20,18 +23,24 @@ class CustomerDisplay {
 
   Future<void> setEnabled(bool on) async {
     await impl.setEnabled(on);
-    if (on && !_sent) showIdle();
+    if (on) {
+      _wallSig = null;
+      pushWallpapers();
+      if (!_sent) showIdle();
+    }
   }
 
   /// Opens the display window if this PC has it switched on. Call once at start-up.
   Future<void> startIfEnabled() async {
     await impl.startIfEnabled();
+    pushWallpapers();
     if (!_sent) showIdle();
   }
 
   /// Shows (or re-shows) the display window.
   Future<void> open() async {
     await impl.open();
+    pushWallpapers();
     if (!_sent) showIdle();
   }
 
@@ -39,6 +48,30 @@ class CustomerDisplay {
   bool get running => impl.running;
 
   DateTime? _thanksUntil;
+  String? _wallSig;
+  bool _watching = false;
+
+  /// Sends the sign-in wallpapers so the customer screen can show them while no order is open.
+  void pushWallpapers() {
+    if (!enabled) return;
+    if (!_watching) {
+      _watching = true;
+      MediaStore.instance.addListener(pushWallpapers);
+    }
+    final list = MediaStore.instance.wallpaperList;
+    final seconds = ((companyRow()?['wallpaper_seconds'] as num?) ?? 8).toInt();
+    final sig = '$seconds|${list.map((m) => '${m['id']}:${m['updated_at']}').join(',')}';
+    if (sig == _wallSig) return;
+    final images = <String>[];
+    for (final m in list) {
+      final b = MediaStore.instance.bytes('${m['id']}');
+      if (b != null) images.add(base64Encode(b));
+    }
+    if (images.isEmpty && _wallSig == null) return;
+    _wallSig = sig;
+    impl.send({'mode': 'wallpapers', 'images': images, 'seconds': seconds});
+  }
+
   bool _sent = false;
 
   /// Current order. An empty [lines] list shows the welcome screen.
