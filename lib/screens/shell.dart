@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
+import '../license/license_service.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/approval_pin.dart';
+import '../widgets/pin_pad.dart';
+import '../auth/quick_pin.dart';
 import '../auth/permissions.dart';
 import '../widgets/sync_chip.dart';
 import 'accounts_screen.dart';
@@ -51,6 +54,18 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  @override
+  void initState() {
+    super.initState();
+    // Someone who just signed in with a password and has no PIN here: offer one.
+    if (AuthService.instance.offerPin) {
+      AuthService.instance.offerPin = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showSetSignInPinDialog(context, offer: true).then((_) => setState(() {}));
+      });
+    }
+  }
+
   /// Unsent sales are saved under the person who made them, so warn before someone else signs in over them.
   Future<void> _confirmLogout(BuildContext context, AuthService auth) async {
     if (LocalStore.pendingCount > 0) {
@@ -161,6 +176,8 @@ class _ShellState extends State<Shell> {
             onSelected: (v) {
               if (v == 'password') showChangePasswordDialog(context);
               if (v == 'pin') showSetApprovalPinDialog(context);
+              if (v == 'signin_pin') showSetSignInPinDialog(context).then((_) => setState(() {}));
+              if (v == 'lock') auth.lock();
               if (v == 'logout') _confirmLogout(context, auth);
             },
             itemBuilder: (_) => [
@@ -168,10 +185,23 @@ class _ShellState extends State<Shell> {
                 enabled: false,
                 child: Text('${auth.fullName} · ${_roleNames[auth.role] ?? auth.role}'),
               ),
+              if (QuickPins.hasPin(auth.currentUserId))
+                const PopupMenuItem(
+                    value: 'lock',
+                    child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.lock_outline),
+                        title: Text('Lock till'),
+                        subtitle: Text('Come back with your PIN'))),
               const PopupMenuItem(value: 'password', child: Text('Change my password')),
+              PopupMenuItem(
+                  value: 'signin_pin',
+                  child: Text(QuickPins.hasPin(auth.currentUserId) ? 'Change my sign-in PIN' : 'Set my sign-in PIN')),
               if (const ['admin', 'supervisor'].contains(auth.role))
                 const PopupMenuItem(value: 'pin', child: Text('Set my approval PIN')),
-              const PopupMenuItem(value: 'logout', child: Text('Log out')),
+              PopupMenuItem(
+                  value: 'logout',
+                  child: Text(QuickPins.hasPin(auth.currentUserId) ? 'Log out (removes my PIN from this till)' : 'Log out')),
             ],
           ),
         ],
@@ -187,6 +217,21 @@ class _ShellState extends State<Shell> {
             _SideMenu(tabs: tabs, index: _index, onTap: (i) => setState(() => _index = i)),
           Expanded(
             child: Column(children: [
+              ListenableBuilder(
+                listenable: LicenseService.instance,
+                builder: (context, _) => !LicenseService.instance.expiringSoon
+                    ? const SizedBox.shrink()
+                    : Container(
+                        width: double.infinity,
+                        color: const Color(0xFFFFF3CD),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        child: Text(
+                            LicenseService.instance.daysLeft < 1
+                                ? 'Your license ends today. Sign out and enter a new license key before the till locks.'
+                                : 'Your license ends in ${LicenseService.instance.daysLeft} day${LicenseService.instance.daysLeft == 1 ? '' : 's'} (${LicenseService.fmt(LicenseService.instance.expires)}). Ask for a new key; it is entered on the sign-in screen.',
+                            style: const TextStyle(color: Color(0xFF7A5B00), fontWeight: FontWeight.w700)),
+                      ),
+              ),
               // Sales that have waited long are at risk if this device is lost or its browser data is cleared.
               if ((LocalStore.oldestPendingAge ?? Duration.zero) > const Duration(minutes: 10))
                 Container(

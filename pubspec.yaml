@@ -21,6 +21,8 @@ dependencies:
   url_launcher: ^6.3.1
   postgres: ^3.4.0
   web: ^1.1.0
+  pointycastle: ^4.0.0
+  image: ^4.5.4
 
 dev_dependencies:
   flutter_test:

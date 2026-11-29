@@ -1,15 +1,19 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_service.dart';
 import '../auth/permissions.dart';
 import '../data/local_store.dart';
+import '../data/media_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import '../widgets/payment_dialog.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 bool get _isManager => const ['admin', 'supervisor'].contains(AuthService.instance.role);
 
@@ -407,22 +411,35 @@ class _CashierScreenState extends State<CashierScreen> {
         Expanded(
           child: products.isEmpty
               ? const Center(child: Text('No menu items yet'))
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 230, mainAxisExtent: 116, crossAxisSpacing: 12, mainAxisSpacing: 12),
-                  itemCount: products.length,
-                  itemBuilder: (context, i) {
-                    final p = products[i];
-                    final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
-                    final left = (canMake[p['id']] ?? 9999) - inCart;
-                    return _ProductTile(
-                      name: p['name'] as String,
-                      description: (p['description'] ?? '') as String,
-                      price: n(p['price']),
-                      left: left,
-                      inCart: inCart,
-                      onTap: () => _add(p, left),
+              : ListenableBuilder(
+                  listenable: MediaStore.instance,
+                  builder: (context, _) {
+                    // Pictures on the buttons only when switched on in Settings and at least one item has one.
+                    final pics = companyRow()?['show_item_images'] == true &&
+                        products.any((p) => MediaStore.instance.imageMeta('products', p['id']) != null);
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 230,
+                          mainAxisExtent: pics ? 206 : 116,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12),
+                      itemCount: products.length,
+                      itemBuilder: (context, i) {
+                        final p = products[i];
+                        final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
+                        final left = (canMake[p['id']] ?? 9999) - inCart;
+                        return _ProductTile(
+                          name: p['name'] as String,
+                          description: (p['description'] ?? '') as String,
+                          price: n(p['price']),
+                          left: left,
+                          inCart: inCart,
+                          showPicture: pics,
+                          picture: pics ? MediaStore.instance.imageFor('products', p['id']) : null,
+                          onTap: () => _add(p, left),
+                        );
+                      },
                     );
                   },
                 ),
@@ -715,6 +732,8 @@ class _ProductTile extends StatelessWidget {
     required this.left,
     required this.inCart,
     required this.onTap,
+    this.showPicture = false,
+    this.picture,
   });
   final String name;
   final String description;
@@ -722,6 +741,8 @@ class _ProductTile extends StatelessWidget {
   final int left;
   final int inCart;
   final VoidCallback? onTap;
+  final bool showPicture;
+  final Uint8List? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -737,7 +758,23 @@ class _ProductTile extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: Padding(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (showPicture)
+            SizedBox(
+              height: 92,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                child: picture == null
+                    ? Container(
+                        color: const Color(0xFFF2F4F9),
+                        child: const Icon(Icons.restaurant, color: Color(0xFFB8C3DE), size: 34))
+                    : Opacity(
+                        opacity: out ? 0.45 : 1,
+                        child: Image.memory(picture!, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 460)),
+              ),
+            ),
+          Expanded(
+            child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -779,7 +816,9 @@ class _ProductTile extends StatelessWidget {
               ),
             ],
           ),
-        ),
+            ),
+          ),
+        ]),
       ),
     );
   }
@@ -871,8 +910,8 @@ class _DiscountDialogState extends State<_DiscountDialog> {
       }
     } on PostgrestException catch (e) {
       _pinError = e.message;
-    } catch (_) {
-      _pinError = 'Approval needs an internet connection. Ask a supervisor to log in instead.';
+    } catch (e) {
+      _pinError = dbErrorText(e, 'Approval needs an internet connection. Ask a supervisor to log in instead.');
     }
     if (mounted) setState(() => _checking = false);
   }
@@ -1422,10 +1461,10 @@ class _CancelDialogState extends State<_CancelDialog> {
       }
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Cancelling a paid order needs an internet connection.')));
+            SnackBar(content: Text(dbErrorText(e, 'Cancelling a paid order needs an internet connection.'))));
       }
     }
     if (mounted) setState(() => _busy = false);

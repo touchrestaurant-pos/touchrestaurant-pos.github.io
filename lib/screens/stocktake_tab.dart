@@ -6,6 +6,7 @@ import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 
 String _q(dynamic v) {
@@ -39,8 +40,8 @@ class _StocktakeTabState extends State<StocktakeTab> {
     try {
       final rows = await AppDb.from('stocktakes').select().order('created_at', ascending: false).limit(30);
       _list = (rows as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    } catch (_) {
-      if (mounted) _say('Stock-takes need an internet connection.');
+    } catch (e) {
+      if (mounted) _say(dbErrorText(e, 'Stock-takes need an internet connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -53,8 +54,8 @@ class _StocktakeTabState extends State<StocktakeTab> {
       if (mounted) _open(t);
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
   }
 
@@ -144,8 +145,8 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
         _ctrl['${l['stock_item_id']}'] =
             TextEditingController(text: l['counted_qty'] == null ? '' : _q(l['counted_qty']));
       }
-    } catch (_) {
-      if (mounted) _say('This needs an internet connection.');
+    } catch (e) {
+      if (mounted) _say(dbErrorText(e, 'This needs an internet connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -197,8 +198,8 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
       await _load();
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
     if (mounted) setState(() => _busy = false);
   }

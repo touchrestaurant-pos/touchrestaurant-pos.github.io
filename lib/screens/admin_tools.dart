@@ -13,6 +13,7 @@ import '../receipt/download_file.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 
 const _backupTables = [
@@ -169,8 +170,8 @@ class _AdminToolsState extends State<AdminTools> {
       _say('Cleared ${(res as Map)['orders_removed']} orders. Other tills clear when they next sync.');
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
     if (mounted) setState(() => _busy = false);
   }

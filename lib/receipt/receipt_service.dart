@@ -17,6 +17,7 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
+import '../data/db_error.dart';
 
 /// Everything printed on a customer receipt.
 class ReceiptData {
@@ -910,8 +911,8 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
       await SyncService.instance.syncNow();
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('Refunds need an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'Refunds need an internet connection.'));
     }
   }
 

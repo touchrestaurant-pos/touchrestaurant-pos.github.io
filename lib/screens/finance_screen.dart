@@ -8,6 +8,7 @@ import '../data/supplier_ledger.dart';
 import '../receipt/ledger.dart';
 import '../theme.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 
 String _d(DateTime d) =>
@@ -21,8 +22,8 @@ Future<void> _guard(BuildContext context, Future<void> Function() action) async 
     await action();
   } on PostgrestException catch (e) {
     if (context.mounted) _say(context, e.message);
-  } catch (_) {
-    if (context.mounted) _say(context, 'This needs an internet connection.');
+  } catch (e) {
+    if (context.mounted) _say(context, dbErrorText(e, 'This needs an internet connection.'));
   }
 }
 
@@ -131,8 +132,8 @@ class _ProfitTabState extends State<_ProfitTab> {
       _r = Map<String, dynamic>.from(res as Map);
     } on PostgrestException catch (e) {
       _error = e.message;
-    } catch (_) {
-      _error = 'This needs an internet connection.';
+    } catch (e) {
+      _error = dbErrorText(e, 'This needs an internet connection.');
     }
     if (mounted) setState(() => _loading = false);
   }

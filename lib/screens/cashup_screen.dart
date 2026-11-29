@@ -13,6 +13,7 @@ import 'package:printing/printing.dart';
 import 'till_screen.dart' show tillCategories;
 import '../theme.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 
 /// Supervisor end-of-day cash-up. Expected cash is worked out on the server from
@@ -109,10 +110,10 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await _load();
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Saving needs an internet connection.')));
+            .showSnackBar(SnackBar(content: Text(dbErrorText(e, 'Saving needs an internet connection.'))));
       }
     }
     if (mounted) setState(() => _saving = false);
@@ -126,8 +127,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await Printing.layoutPdf(name: 'Daily-summary-${_d(_day)}', onLayout: (_) async => bytes);
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('The summary report needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'The summary report needs an internet connection.'));
     }
   }
 
@@ -218,8 +219,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await _load();
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
   }
 
@@ -250,8 +251,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await _showClose();
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('Closing the day needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'Closing the day needs an internet connection.'));
     }
   }
 
@@ -261,8 +262,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await _load();
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
   }
 
@@ -333,8 +334,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       );
     } on PostgrestException catch (e) {
       _say(e.message);
-    } catch (_) {
-      _say('This needs an internet connection.');
+    } catch (e) {
+      _say(dbErrorText(e, 'This needs an internet connection.'));
     }
   }
 

@@ -4,10 +4,13 @@ import 'package:postgres/postgres.dart';
 /// Wraps the `postgres` package connection with a simpler API that matches
 /// what the POS sync and auth layers need.
 class PgClient {
-  PgClient._(this._conn);
+  PgClient._(this._conn, this._endpoint);
 
   Connection _conn;
+  final Endpoint _endpoint;
   bool _closed = false;
+  String? _userId;
+  Future<void>? _reconnecting;
 
   static Future<PgClient> connect({
     required String host,
@@ -16,11 +19,49 @@ class PgClient {
     required String username,
     required String password,
   }) async {
-    final conn = await Connection.open(
-      Endpoint(host: host, port: port, database: database, username: username, password: password),
-      settings: ConnectionSettings(sslMode: SslMode.disable),
-    );
-    return PgClient._(conn);
+    final ep = Endpoint(host: host, port: port, database: database, username: username, password: password);
+    final conn = await Connection.open(ep, settings: ConnectionSettings(sslMode: SslMode.disable));
+    return PgClient._(conn, ep);
+  }
+
+  /// Opens a fresh connection if the old one dropped (server restart, PC asleep, network blip)
+  /// and puts the signed-in user back on it.
+  Future<void> _ensureOpen() async {
+    if (_closed || _conn.isOpen) return;
+    _reconnecting ??= () async {
+      try {
+        _conn = await Connection.open(_endpoint, settings: ConnectionSettings(sslMode: SslMode.disable));
+        if (_userId != null) await _conn.execute("SET app.current_user_id = '$_userId'");
+      } finally {
+        _reconnecting = null;
+      }
+    }();
+    await _reconnecting;
+  }
+
+  static bool _dropped(Object e) {
+    final t = '$e';
+    return t.contains('Connection is not open') ||
+        t.contains('connection is closed') ||
+        t.contains('Connection closed') ||
+        t.contains('SocketException') ||
+        t.contains('Broken pipe') ||
+        t.contains('Connection reset');
+  }
+
+  Future<T> _withRetry<T>(Future<T> Function() run) async {
+    await _ensureOpen();
+    try {
+      return await run();
+    } catch (e) {
+      if (_closed || !_dropped(e)) rethrow;
+      // The connection died mid-call: reconnect and try once more.
+      try {
+        await _conn.close();
+      } catch (_) {}
+      await _ensureOpen();
+      return await run();
+    }
   }
 
   Future<void> close() async {
@@ -38,21 +79,21 @@ class PgClient {
   /// SET LOCAL would reset after the very next implicit transaction and
   /// silently break every auth.uid()-dependent function and policy.
   Future<void> setCurrentUser(String? userId) async {
-    if (userId != null) {
-      await _conn.execute("SET app.current_user_id = '$userId'");
-    } else {
-      await _conn.execute("RESET app.current_user_id");
-    }
+    _userId = userId;
+    await _withRetry(() async {
+      if (userId != null) {
+        await _conn.execute("SET app.current_user_id = '$userId'");
+      } else {
+        await _conn.execute("RESET app.current_user_id");
+      }
+    });
   }
 
   /// Runs a SELECT and returns the rows as maps.
   Future<List<Map<String, dynamic>>> query(String sql, [Map<String, dynamic>? params]) async {
-    final Result result;
-    if (params != null && params.isNotEmpty) {
-      result = await _conn.execute(Sql.named(sql), parameters: params);
-    } else {
-      result = await _conn.execute(sql);
-    }
+    final Result result = await _withRetry(() => (params != null && params.isNotEmpty)
+        ? _conn.execute(Sql.named(sql), parameters: params)
+        : _conn.execute(sql));
     if (result.schema.columns.isEmpty) return [];
     final columns = result.schema.columns.map((c) => c.columnName ?? '').toList();
     return result.map((row) {
@@ -66,11 +107,9 @@ class PgClient {
 
   /// Runs a non-SELECT statement (INSERT, UPDATE, DELETE, etc.).
   Future<void> execute(String sql, [Map<String, dynamic>? params]) async {
-    if (params != null && params.isNotEmpty) {
-      await _conn.execute(Sql.named(sql), parameters: params);
-    } else {
-      await _conn.execute(sql);
-    }
+    await _withRetry(() => (params != null && params.isNotEmpty)
+        ? _conn.execute(Sql.named(sql), parameters: params)
+        : _conn.execute(sql));
   }
 
   /// Reconnect if the connection was lost.

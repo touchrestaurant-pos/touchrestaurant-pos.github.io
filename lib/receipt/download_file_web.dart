@@ -15,3 +15,6 @@ Future<void> downloadBytes(String name, Uint8List bytes, String mime) async {
   a.remove();
   web.URL.revokeObjectURL(url);
 }
+
+/// Browser: open a file by downloading it.
+Future<void> openBytes(String name, Uint8List bytes, String mime) => downloadBytes(name, bytes, mime);

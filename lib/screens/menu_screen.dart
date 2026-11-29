@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/app_db.dart';
+import '../data/db_error.dart';
+import '../widgets/media_editor.dart';
 import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
@@ -11,16 +13,18 @@ import '../theme.dart';
 Future<bool> _online(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
+    SyncService.instance.refreshAll();
     await SyncService.instance.syncNow();
     return true;
   } on PostgrestException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
-  } catch (_) {
+  } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Menu changes need an internet connection. Connect and try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text(dbErrorText(e, 'Menu changes need an internet connection. Connect and try again.'))));
     }
   }
   return false;
@@ -394,6 +398,7 @@ class _MenuScreenState extends State<MenuScreen> {
     String? cat = p?['category_id'] as String? ?? (_cat != 'all' ? _cat : cats.first['id'] as String);
     bool active = p?['active'] != false;
     String vatType = '${p?['vat_type'] ?? 'standard'}';
+    final media = MediaDraft('products', p?['id'] as String?);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
@@ -447,6 +452,9 @@ class _MenuScreenState extends State<MenuScreen> {
                     subtitle: const Text('Switch off for items that are not sold right now'),
                     value: active,
                     onChanged: (v) => set(() => active = v)),
+                MediaEditor(
+                    draft: media,
+                    pictureHint: 'Shown on the till button when "Show pictures on the till" is on in Settings.'),
               ]),
             ),
           ),
@@ -458,6 +466,7 @@ class _MenuScreenState extends State<MenuScreen> {
       }),
     );
     if (ok != true || !context.mounted) return;
+    final id = p?['id'] as String? ?? LocalStore.newId();
     final row = {
       'name': name.text.trim(),
       'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
@@ -469,10 +478,11 @@ class _MenuScreenState extends State<MenuScreen> {
     await _online(context, () async {
       if (p == null) {
         final max = LocalStore.rows('products').fold<num>(0, (m, e) => n(e['sort_order']) > m ? n(e['sort_order']) : m);
-        await AppDb.from('products').insert({...row, 'sort_order': max + 1});
+        await AppDb.from('products').insert({'id': id, ...row, 'sort_order': max + 1});
       } else {
         await AppDb.from('products').update(row).eq('id', p['id']);
       }
+      if (media.dirty) await media.apply(id);
     });
   }
 

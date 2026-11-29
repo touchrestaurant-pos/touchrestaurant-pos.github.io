@@ -4,6 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_service.dart';
 import '../data/db_profiles.dart';
 import '../data/local_store.dart';
+import '../data/media_store.dart';
+import '../data/repo.dart';
+import '../auth/quick_pin.dart';
+import '../widgets/pin_pad.dart';
+import '../widgets/wallpaper_slideshow.dart';
+import '../license/license_screen.dart';
+import '../license/license_service.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 
@@ -245,12 +252,116 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Brand.navy,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
+      body: ListenableBuilder(
+        listenable: MediaStore.instance,
+        builder: (context, _) {
+          final walls = MediaStore.instance.wallpapers;
+          final form = Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: _form()),
+            ),
+          );
+          if (walls.isEmpty) return form;
+          final secs = ((companyRow()?['wallpaper_seconds'] as num?) ?? 8).toInt();
+          return LayoutBuilder(builder: (context, box) {
+            final wide = box.maxWidth >= 860;
+            return Stack(fit: StackFit.expand, children: [
+              Positioned.fill(right: wide ? 440 : 0, child: WallpaperSlideshow(images: walls, seconds: secs)),
+              if (wide)
+                Positioned(top: 0, bottom: 0, right: 0, width: 440, child: ColoredBox(color: Brand.navy, child: form))
+              else
+                ColoredBox(color: const Color(0x8C000000), child: form),
+            ]);
+          });
+        },
+      ),
+    );
+  }
+
+  /// People who set a PIN on this till: tap a name, type the PIN.
+  Widget _quickUsers() {
+    final users = QuickPins.users();
+    if (users.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Tap your name to sign in with your PIN',
+          textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8C3DE))),
+      const SizedBox(height: 12),
+      Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
+        for (final u in users)
+          Material(
+            color: Brand.navyLight,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _busy || _restart
+                  ? null
+                  : () => showPinPad(context,
+                      title: '${u['name']}',
+                      subtitle: 'Type your PIN',
+                      onSubmit: (pin) => AuthService.instance.signInWithPin('${u['uid']}', pin)).then((_) {
+                        if (mounted) setState(() {});
+                      }),
+              onLongPress: () => _forget(u),
+              child: SizedBox(
+                width: 112,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                  child: Column(children: [
+                    InitialsAvatar('${u['name']}'),
+                    const SizedBox(height: 6),
+                    Text('${u['name']}',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    Text(_roleLabel('${u['role']}'),
+                        style: const TextStyle(color: Color(0xFFB8C3DE), fontSize: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      const Text('Press and hold a name to remove it from this till.',
+          textAlign: TextAlign.center, style: TextStyle(color: Color(0x99B8C3DE), fontSize: 11)),
+      const SizedBox(height: 16),
+      const Row(children: [
+        Expanded(child: Divider(color: Color(0x33FFFFFF))),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10),
+          child: Text('or use your password', style: TextStyle(color: Color(0xFFB8C3DE), fontSize: 12)),
+        ),
+        Expanded(child: Divider(color: Color(0x33FFFFFF))),
+      ]),
+      const SizedBox(height: 14),
+    ]);
+  }
+
+  static String _roleLabel(String r) =>
+      const {'cashier': 'Cashier', 'kitchen': 'Kitchen', 'stock': 'Stock', 'admin': 'Admin', 'supervisor': 'Supervisor'}[r] ??
+      r;
+
+  Future<void> _forget(Map<String, dynamic> u) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remove ${u['name']} from this till?'),
+        content: const Text('They can still sign in with their username and password, and set a new PIN.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (go != true) return;
+    await QuickPins.forget('${u['uid']}');
+    if (mounted) setState(() {});
+  }
+
+  Widget _form() {
+    return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -271,6 +382,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: Color(0xFFB8C3DE)),
                 ),
                 const SizedBox(height: 28),
+                _quickUsers(),
                 TextField(
                   controller: _email,
                   autocorrect: false,
@@ -318,11 +430,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   label: Text('Database: ${DbProfiles.activeName}',
                       style: const TextStyle(color: Color(0xFFB8C3DE), fontSize: 13)),
                 ),
+                ListenableBuilder(
+                  listenable: LicenseService.instance,
+                  builder: (context, _) {
+                    final l = LicenseService.instance;
+                    final soon = l.expiringSoon;
+                    return TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (ctx) => LicenseScreen(onClose: () => Navigator.of(ctx).pop()))),
+                      icon: Icon(Icons.vpn_key, size: 16, color: soon ? Brand.gold : const Color(0xFFB8C3DE)),
+                      label: Text(
+                          soon
+                              ? 'License ends in ${l.daysLeft < 1 ? 'less than a day' : '${l.daysLeft} day${l.daysLeft == 1 ? '' : 's'}'} - tap to enter a new key'
+                              : 'License until ${LicenseService.fmt(l.expires)}',
+                          style: TextStyle(
+                              color: soon ? Brand.gold : const Color(0xFFB8C3DE),
+                              fontSize: 13,
+                              fontWeight: soon ? FontWeight.w700 : FontWeight.w400)),
+                    );
+                  },
+                ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
+            );
   }
 }

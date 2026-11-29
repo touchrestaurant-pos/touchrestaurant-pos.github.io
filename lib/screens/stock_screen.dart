@@ -13,6 +13,8 @@ import 'purchase_orders.dart';
 import 'stock_item_view.dart';
 import 'stocktake_tab.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
+import '../widgets/media_editor.dart';
 
 
 /// Stock changes are written straight to the server (they must be exact and
@@ -20,16 +22,19 @@ import '../data/app_db.dart';
 Future<bool> _online(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
+    // Pull every table now (not just the busy ones) so lists like deliveries show the change at once.
+    SyncService.instance.refreshAll();
     await SyncService.instance.syncNow();
     return true;
   } on PostgrestException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
-  } catch (_) {
+  } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Stock changes need an internet connection. Connect and try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text(dbErrorText(e, 'Stock changes need an internet connection. Connect and try again.'))));
     }
   }
   return false;
@@ -573,6 +578,7 @@ class _LevelsTabState extends State<_LevelsTab> {
     final packFactor = TextEditingController(
         text: item == null || n(item['purchase_factor']) <= 1 ? '' : _qty(item['purchase_factor']));
     final cats = _categoryNames()..sort();
+    final media = MediaDraft('stock_items', item?['id'] as String?);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
@@ -683,6 +689,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                 if (item == null)
                   const Text('Opening stock is added by receiving it (GRV) or by a stock count.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
+                MediaEditor(draft: media, pictureHint: 'Helps staff find the right item when counting or receiving.'),
               ]),
             ),
           ),
@@ -694,8 +701,9 @@ class _LevelsTabState extends State<_LevelsTab> {
       }),
     );
     if (ok != true || !context.mounted) return;
+    final id = item?['id'] as String? ?? LocalStore.newId();
     final row = <String, dynamic>{
-      if (item != null) 'id': item['id'],
+      'id': id,
       'name': name.text.trim(),
       'category': category.text.trim(),
       'unit': unit.text.trim(),
@@ -715,6 +723,7 @@ class _LevelsTabState extends State<_LevelsTab> {
       } else {
         await AppDb.from('stock_items').update(row).eq('id', item['id']);
       }
+      if (media.dirty) await media.apply(id);
     });
   }
 }
@@ -1145,7 +1154,7 @@ class GrvEditorState extends State<GrvEditor> {
         if (!_posted)
           const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('Saving and posting need an internet connection.', style: TextStyle(color: Brand.muted, fontSize: 12))),
+              child: Text('Saving and posting are written straight to the store database.', style: TextStyle(color: Brand.muted, fontSize: 12))),
       ]),
     );
   }
@@ -1298,8 +1307,8 @@ class _SuppliersTabState extends State<_SuppliersTab> {
       };
     } on PostgrestException catch (e) {
       _note = e.message;
-    } catch (_) {
-      _note = 'Balances need an internet connection.';
+    } catch (e) {
+      _note = dbErrorText(e, 'Balances need an internet connection.');
     }
     if (mounted) setState(() => _loading = false);
   }

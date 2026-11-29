@@ -13,6 +13,7 @@ import '../auth/auth_service.dart';
 import 'report_charts.dart';
 import 'till_reports.dart';
 import '../data/app_db.dart';
+import '../data/db_error.dart';
 
 /// Admin reports. All figures are calculated on the server for the chosen dates,
 /// so they are exact and do not depend on what is stored on this device.
@@ -175,8 +176,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       } catch (_) {}
     } on PostgrestException catch (e) {
       _error = e.message;
-    } catch (_) {
-      _error = 'Reports need an internet connection. Connect and press Refresh.';
+    } catch (e) {
+      _error = dbErrorText(e, 'Reports need an internet connection. Connect and press Refresh.');
       // Show the last report that was downloaded, clearly marked.
       final saved = LocalStore.getMeta('last_report');
       if (saved is Map && _data == null) {

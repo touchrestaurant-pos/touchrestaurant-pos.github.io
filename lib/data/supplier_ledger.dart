@@ -9,6 +9,7 @@ import 'db_profiles.dart';
 import 'local_store.dart';
 import 'repo.dart';
 import 'app_db.dart';
+import 'db_error.dart';
 
 String _d(DateTime x) => '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
 
@@ -201,9 +202,9 @@ Future<bool> recordSupplierPayment(BuildContext context,
       saved = true;
     } on PostgrestException catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {
+    } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This needs an internet connection.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(dbErrorText(e, 'This needs an internet connection.'))));
       }
     }
     return saved;

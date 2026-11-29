@@ -7,8 +7,11 @@ import 'auth/auth_service.dart';
 import 'config.dart';
 import 'data/db_profiles.dart';
 import 'data/local_store.dart';
+import 'data/media_store.dart';
 import 'data/pg_client.dart';
 import 'data/sync_service.dart';
+import 'license/license_screen.dart';
+import 'license/license_service.dart';
 import 'platform/error_log.dart';
 import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
@@ -21,6 +24,8 @@ PgClient? globalPgClient;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
+  await MediaStore.instance.init();
+  LicenseService.instance.start();
 
   if (DbProfiles.isPostgres) {
     await _initPostgres();
@@ -29,6 +34,7 @@ Future<void> main() async {
   }
 
   await AuthService.instance.restore();
+  AuthService.instance.watchSessions();
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -42,10 +48,16 @@ Future<void> main() async {
 
   if (!DbProfiles.isPostgres) {
     Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-      if (state.session != null) SyncService.instance.syncNow();
+      if (state.session != null) {
+        SyncService.instance.syncNow();
+        MediaStore.instance.refresh(force: true);
+      }
     });
   }
   SyncService.instance.start();
+  // Pictures and wallpapers: fetch what is new now, then check again as the app syncs.
+  MediaStore.instance.refresh(force: true);
+  SyncService.instance.addListener(() => MediaStore.instance.refresh());
 
   runApp(const PosApp());
 }
@@ -62,21 +74,14 @@ Future<void> _initSupabase() async {
 Future<void> _initPostgres() async {
   // currentUser reads from AuthService in postgres mode.
   LocalStore.currentUser = () => AuthService.instance.localUserId;
-  try {
-    globalPgClient = await PgClient.connect(
-      host: DbProfiles.pgHost,
-      port: DbProfiles.pgPort,
-      database: DbProfiles.pgDatabase,
-      username: DbProfiles.pgUsername,
-      password: DbProfiles.pgPassword,
-    );
-    AuthService.instance.pgClient = globalPgClient;
-    SyncService.instance.usePostgres(globalPgClient!);
-  } catch (e) {
-    // Connection may fail if the database is not ready yet.
-    // The app will show an error at sign-in time.
-    ErrorLog.record(e, StackTrace.current);
-  }
+  // Whenever a connection is made (now, or later when signing in), hand it to the sync layer.
+  AuthService.instance.onPgConnected = (pg) {
+    globalPgClient = pg;
+    SyncService.instance.usePostgres(pg);
+  };
+  // If the database isn't ready yet, sign-in retries the connection and shows the reason.
+  final err = await AuthService.instance.ensurePgConnected();
+  if (err != null) ErrorLog.record(err, StackTrace.current);
 
   // Supabase still needs to be initialized (many widgets reference it), but
   // we use a dummy url/key so it never actually connects.
@@ -95,14 +100,19 @@ class PosApp extends StatelessWidget {
       title: 'RestoPOS',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      home: ValueListenableBuilder<bool>(
-        valueListenable: TabGuard.instance.blocked,
-        builder: (context, blocked, _) => blocked
-            ? const _OtherTabScreen()
-            : ListenableBuilder(
-                listenable: AuthService.instance,
-                builder: (context, _) =>
-                    AuthService.instance.signedIn ? const Shell() : const LoginScreen(),
+      home: ListenableBuilder(
+        listenable: LicenseService.instance,
+        builder: (context, _) => LicenseService.instance.locked
+            ? const LicenseScreen()
+            : ValueListenableBuilder<bool>(
+                valueListenable: TabGuard.instance.blocked,
+                builder: (context, blocked, _) => blocked
+                    ? const _OtherTabScreen()
+                    : ListenableBuilder(
+                        listenable: AuthService.instance,
+                        builder: (context, _) =>
+                            AuthService.instance.signedIn ? const Shell() : const LoginScreen(),
+                      ),
               ),
       ),
     );

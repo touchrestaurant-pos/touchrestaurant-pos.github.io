@@ -6,6 +6,7 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../theme.dart';
 import 'report_charts.dart';
+import '../data/db_error.dart';
 
 const _reasons = {
   'grv': 'Delivery received',
@@ -124,8 +125,8 @@ class _ViewState extends State<_View> {
       _moves = (r as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on PostgrestException catch (e) {
       _error = e.message;
-    } catch (_) {
-      _error = 'The movement history needs an internet connection.';
+    } catch (e) {
+      _error = dbErrorText(e, 'The movement history needs an internet connection.');
     }
     if (mounted) setState(() => _loading = false);
   }
