@@ -10,6 +10,7 @@ import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
+import 'settings_customer_display.dart';
 import 'settings_pictures.dart';
 import '../widgets/brand_mark.dart';
 import 'admin_tools.dart';
@@ -675,6 +676,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _designer(),
         const SizedBox(height: 16),
         const PicturesSettingsCard(),
+        const SizedBox(height: 16),
+        const CustomerDisplayCard(),
         const SizedBox(height: 16),
         Card(
           child: Padding(

@@ -12,6 +12,7 @@ import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import '../widgets/payment_dialog.dart';
+import '../customer_display/display_link.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
 
@@ -52,8 +53,27 @@ class _CashierScreenState extends State<CashierScreen> {
   Map<String, dynamic>? get _editingOrder =>
       _editingOrderId == null ? null : LocalStore.row('orders', _editingOrderId);
 
+  /// Tells the customer display (if this PC has one) what is on the order now.
+  void _pushDisplay() {
+    final d = CustomerDisplay.instance;
+    if (!d.enabled) return;
+    final t = _totals;
+    d.showOrder(
+      lines: [
+        for (final l in _cart)
+          {'name': l.name, 'qty': l.qty, 'unit': l.unitPrice, 'total': l.total, 'notes': l.notes},
+      ],
+      total: t.total,
+      discount: _discount,
+      vat: t.vat,
+      orderType: _type,
+      table: _type == 'eat_in' ? _table.text : null,
+    );
+  }
+
   @override
   void dispose() {
+    CustomerDisplay.instance.showIdle();
     _table.dispose();
     _custName.dispose();
     _custPhone.dispose();
@@ -177,6 +197,7 @@ class _CashierScreenState extends State<CashierScreen> {
     final o = LocalStore.row('orders', id);
     final change = payments.fold<double>(0, (s, p) => s + n(p['change_given']).toDouble());
     final balance = OrderRepo.balance(id);
+    if (payments.isNotEmpty && balance <= 0.005) CustomerDisplay.instance.showThanks(total: t.total, change: change);
     final msg = StringBuffer('Order #${o?['order_ref']} sent to the kitchen');
     if (payments.isEmpty) {
       msg.write(' · not paid yet');
@@ -233,6 +254,7 @@ class _CashierScreenState extends State<CashierScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _pushDisplay();
     return ListenableBuilder(
       listenable: SyncService.instance,
       builder: (context, _) => LayoutBuilder(

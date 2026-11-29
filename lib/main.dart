@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/auth_service.dart';
+import 'customer_display/display_app.dart';
+import 'customer_display/display_link.dart';
 import 'config.dart';
 import 'data/db_profiles.dart';
 import 'data/local_store.dart';
@@ -21,7 +23,12 @@ import 'theme.dart';
 /// Global PgClient for the app — null when using Supabase.
 PgClient? globalPgClient;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
+  // The customer display window is this same app, started with an argument; it keeps no data.
+  if (args.contains('--customer-display')) {
+    runCustomerDisplay();
+    return;
+  }
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
   await MediaStore.instance.init();
@@ -60,6 +67,7 @@ Future<void> main() async {
   SyncService.instance.addListener(() => MediaStore.instance.refresh());
 
   runApp(const PosApp());
+  CustomerDisplay.instance.startIfEnabled();
 }
 
 Future<void> _initSupabase() async {
