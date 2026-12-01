@@ -106,6 +106,17 @@ class SyncService extends ChangeNotifier {
   /// Forces every table to refresh on the next sync (after an admin change).
   void refreshAll() => _lastFull = null;
 
+  /// Pulls every table now and waits for it, even if a background sync is
+  /// already running (that one may have started before the change was made).
+  /// Use after a change made straight on the server that a screen must show at once.
+  Future<void> syncAllNow() async {
+    for (var i = 0; i < 100 && syncing; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    refreshAll();
+    await syncNow();
+  }
+
   bool online = true;
   bool syncing = false;
   bool _again = false;

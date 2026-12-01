@@ -23,8 +23,7 @@ Future<bool> _online(BuildContext context, Future<void> Function() action) async
   try {
     await action();
     // Pull every table now (not just the busy ones) so lists like deliveries show the change at once.
-    SyncService.instance.refreshAll();
-    await SyncService.instance.syncNow();
+    await SyncService.instance.syncAllNow();
     return true;
   } on PostgrestException catch (e) {
     if (context.mounted) {

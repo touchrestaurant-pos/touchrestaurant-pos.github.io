@@ -516,7 +516,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
             sub: money(n(unpaid['total'])), color: n(unpaid['orders']) > 0 ? Brand.amber : null),
         if (_refunds != null)
           _tile('Refunds given', money(n(_refunds!['total'])),
-              sub: '${(_refunds!['items'] as List).length} refunds',
+              // Money handed back includes cancelled paid orders; "After refunds" does not
+              // (a cancelled order is not a sale), so say how much of it was cancellations.
+              sub: () {
+                final cancelled = round2(n(_refunds!['total']) - n(s['refunds']));
+                return '${(_refunds!['items'] as List).length} refunds'
+                    '${cancelled > 0.005 ? '\nincl. ${money(cancelled)} for cancelled orders' : ''}';
+              }(),
               color: n(_refunds!['total']) > 0 ? Brand.red : null),
         _tile('Cancelled orders', '${voided['orders'] ?? 0}',
             sub: money(n(voided['total'])), color: n(voided['orders']) > 0 ? Brand.red : null),

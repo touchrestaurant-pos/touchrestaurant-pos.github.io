@@ -129,13 +129,44 @@ class _ProfitTabState extends State<_ProfitTab> {
     });
     try {
       final res = await AppDb.rpc('profit_report', params: {'p_from': _d(_from), 'p_to': _d(_to)});
-      _r = Map<String, dynamic>.from(res as Map);
+      final r = Map<String, dynamic>.from(res as Map);
+      // Stock that a stock-take found missing (or extra) is a real cost too; the
+      // profit report only counts stock written off as waste, so add it here.
+      final count = await _countDifference();
+      if (count.abs() >= 0.005) {
+        r['count_difference'] = count;
+        r['gross_profit'] = n(r['gross_profit']) - count;
+        r['net_profit'] = n(r['net_profit']) - count;
+      }
+      _r = r;
     } on PostgrestException catch (e) {
       _error = e.message;
     } catch (e) {
       _error = dbErrorText(e, 'This needs an internet connection.');
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Value of stock-take differences in the period at average cost: positive means
+  /// stock was missing (a cost), negative means more was found than expected.
+  Future<double> _countDifference() async {
+    try {
+      final from = DateTime(_from.year, _from.month, _from.day).toUtc().toIso8601String();
+      final to = DateTime(_to.year, _to.month, _to.day + 1).toUtc().toIso8601String();
+      final rows = (await AppDb.from('stock_movements')
+          .select('stock_item_id, qty_change')
+          .inFilter('reason', ['stocktake']) // IN casts to text, safe on the enum column
+          .gte('created_at', from)
+          .lt('created_at', to)) as List;
+      var v = 0.0;
+      for (final m in rows) {
+        final cost = n(LocalStore.row('stock_items', m['stock_item_id'])?['avg_cost']).toDouble();
+        v -= n(m['qty_change']).toDouble() * cost;
+      }
+      return round2(v);
+    } catch (_) {
+      return 0;
+    }
   }
 
   Widget _line(String label, dynamic value, {bool bold = false, bool minus = false, Color? color}) => Padding(
@@ -178,6 +209,10 @@ class _ProfitTabState extends State<_ProfitTab> {
                 const Divider(),
                 _line('Cost of food sold', r['cost_of_sales'], minus: true),
                 _line('Waste', r['waste'], minus: true),
+                if (r['count_difference'] != null)
+                  _line(n(r['count_difference']) >= 0 ? 'Stock-take: missing stock' : 'Stock-take: extra stock found',
+                      n(r['count_difference']).abs(),
+                      minus: n(r['count_difference']) >= 0),
                 _line('Gross profit', r['gross_profit'], bold: true),
                 const Divider(),
                 for (final e in (r['expense_categories'] as List))

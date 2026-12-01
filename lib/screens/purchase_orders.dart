@@ -417,10 +417,15 @@ class _PoEditorState extends State<_PoEditor> {
     if (id == null) return;
     setState(() => _busy = true);
     try {
-      final grvId = await AppDb.rpc('po_to_grv', params: {'p_po': id});
-      await SyncService.instance.syncNow();
+      final grvId = '${await AppDb.rpc('po_to_grv', params: {'p_po': id})}';
+      // Deliveries are not in the quick refresh, so pull everything now; otherwise the
+      // new draft delivery only appears after the next 5-minute refresh.
+      await SyncService.instance.syncAllNow();
       if (!mounted) return;
       final grv = LocalStore.row('grvs', grvId);
+      if (grv == null) {
+        _say('The delivery was made. Find it under Stock > Receive stock to check and post it.');
+      }
       Navigator.pop(context);
       if (grv != null) {
         await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => GrvEditor(grv: grv)));

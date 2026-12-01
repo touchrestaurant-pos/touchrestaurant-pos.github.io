@@ -81,6 +81,12 @@ class AccountsRepo {
     if (s.contains('SocketException') || s.contains('Failed host lookup') || s.contains('ClientException')) {
       return 'No internet. Account sales and account payments need a connection.';
     }
-    return s;
+    // A local store database reports its reason as "Severity.error P0001: <reason>":
+    // show only the reason.
+    try {
+      final m = (e as dynamic).message;
+      if (m is String && m.trim().isNotEmpty) return m.trim();
+    } catch (_) {}
+    return s.replaceFirst(RegExp(r'^Severity\.\w+\s+[A-Z0-9]{5}:\s*'), '');
   }
 }

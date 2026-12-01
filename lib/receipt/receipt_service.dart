@@ -874,6 +874,7 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final a = double.tryParse(amount.text.replaceAll(',', '.'));
         final limit = cap(method);
+        final whole = a != null && (a - remaining).abs() < 0.005 && _refunded < 0.005;
         final over = a != null && a > limit + 0.001;
         final valid = a != null && a > 0 && !over && reason.text.trim().isNotEmpty;
         return AlertDialog(
@@ -930,6 +931,14 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                     padding: EdgeInsets.only(top: 8),
                     child: Text('This order was cancelled, so its ingredients are already back in stock.',
                         style: TextStyle(color: Brand.muted, fontSize: 12)))
+              else if (!whole)
+                // A part refund would put back a share of every ingredient (half a bun),
+                // so stock only goes back when the whole order is refunded.
+                const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                        'A part refund does not put stock back. If whole items came back unused, add them with Stock > Adjust.',
+                        style: TextStyle(color: Brand.muted, fontSize: 12)))
               else
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -958,7 +967,10 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
         'p_amount': double.parse(amount.text.replaceAll(',', '.')),
         'p_method': method,
         'p_reason': reason.text.trim(),
-        'p_restock': restock && !r.cancelled,
+        'p_restock': restock &&
+            !r.cancelled &&
+            _refunded < 0.005 &&
+            (double.parse(amount.text.replaceAll(',', '.')) - remaining).abs() < 0.005,
         'p_id': refundId,
       });
       await _loadRefunds();

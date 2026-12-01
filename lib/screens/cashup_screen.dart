@@ -67,6 +67,13 @@ class _CashUpScreenState extends State<CashUpScreen> {
       try {
         final hist = await AppDb.from('cash_ups').select().order('created_at', ascending: false).limit(14);
         _history = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        // A second count on the same day starts from the float used in the first one.
+        final prev = _history
+            .where((h) => '${h['business_date']}'.startsWith(_d(_day)) && h['staff_id'] == _staff)
+            .toList();
+        if (prev.isNotEmpty && _num(_float) == 0 && n(prev.first['opening_float']) > 0) {
+          _float.text = n(prev.first['opening_float']).toStringAsFixed(2);
+        }
       } catch (_) {
         // History is optional: keep the summary on screen.
       }

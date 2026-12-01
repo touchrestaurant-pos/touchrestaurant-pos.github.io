@@ -437,7 +437,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _reinstate(Map<String, dynamic> a) async {
-    final amount = TextEditingController();
+    final off = _writtenOff['${a['id']}'] ?? 0;
+    final amount = TextEditingController(text: off > 0.005 ? off.toStringAsFixed(2) : '');
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
