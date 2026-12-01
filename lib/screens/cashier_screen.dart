@@ -46,9 +46,9 @@ class _CashierScreenState extends State<CashierScreen> {
   /// When set, the cart adds items to this unpaid order instead of a new one.
   String? _editingOrderId;
 
-  double get _itemsTotal => round2(_cart.fold<double>(0, (s, l) => s + l.total));
+  double get _itemsTotal => round2(_cart.fold<double>(0.0, (s, l) => s + l.total));
   Totals get _totals => Totals(_itemsTotal, _discount, vatRate(),
-      standardTotal: _cart.where((l) => l.vatType == 'standard').fold<double>(0, (s, l) => s + l.total));
+      standardTotal: _cart.where((l) => l.vatType == 'standard').fold<double>(0.0, (s, l) => s + l.total));
   int get _count => _cart.fold<int>(0, (s, l) => s + l.qty);
   Map<String, dynamic>? get _editingOrder =>
       _editingOrderId == null ? null : LocalStore.row('orders', _editingOrderId);
@@ -195,7 +195,7 @@ class _CashierScreenState extends State<CashierScreen> {
     if (!mounted) return;
     _clear();
     final o = LocalStore.row('orders', id);
-    final change = payments.fold<double>(0, (s, p) => s + n(p['change_given']).toDouble());
+    final change = payments.fold<double>(0.0, (s, p) => s + n(p['change_given']).toDouble());
     final balance = OrderRepo.balance(id);
     if (payments.isNotEmpty && balance <= 0.005) CustomerDisplay.instance.showThanks(total: t.total, change: change);
     final msg = StringBuffer('Order #${o?['order_ref']} sent to the kitchen');
@@ -339,7 +339,7 @@ class _CashierScreenState extends State<CashierScreen> {
         final t = '${i + 1}';
         final orders = open.where((o) => '${o['table_no']}'.trim() == t).toList();
         final busy = orders.isNotEmpty;
-        final due = orders.fold<double>(0, (s, o) => s + OrderRepo.balance(o['id'] as String));
+        final due = orders.fold<double>(0.0, (s, o) => s + OrderRepo.balance(o['id'] as String));
         final since = orders
             .map((o) => parseTime(o['created_at']))
             .whereType<DateTime>()
@@ -1142,7 +1142,7 @@ class _NotesDialogState extends State<_NotesDialog> {
               ...chosen.map((m) => m['name'] as String),
               if (_extra.text.trim().isNotEmpty) _extra.text.trim(),
             ];
-            final extra = chosen.fold<double>(0, (s, m) => s + n(m['price_delta']).toDouble());
+            final extra = chosen.fold<double>(0.0, (s, m) => s + n(m['price_delta']).toDouble());
             Navigator.pop(context, {
               'notes': parts.join(' · '),
               'extra': round2(extra),
@@ -1446,10 +1446,10 @@ class _CancelDialogState extends State<_CancelDialog> {
     try {
       await SyncService.instance.syncNow(); // make sure the order and payments are on the server
       final pays = OrderRepo.paymentsFor(id);
-      final acctPaid = round2(pays.where((p) => p['method'] == 'account').fold<double>(0, (s, p) => s + n(p['amount']).toDouble()));
-      final already = await AppDb.from('refunds').select('amount,method').eq('order_id', id);
-      final refunded = already.fold<double>(0, (s, r) => s + n(r['amount']).toDouble());
-      final acctBack = already.where((r) => r['method'] == 'account').fold<double>(0, (s, r) => s + n(r['amount']).toDouble());
+      final acctPaid = round2(pays.where((p) => p['method'] == 'account').fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble()));
+      final already = (await AppDb.from('refunds').select('amount,method').eq('order_id', id)) as List;
+      final refunded = already.fold<double>(0.0, (s, r) => s + n(r['amount']).toDouble());
+      final acctBack = already.where((r) => r['method'] == 'account').fold<double>(0.0, (s, r) => s + n(r['amount']).toDouble());
       final toRefund = round2(paidAmount - refunded);
       final toAccount = round2((acctPaid - acctBack).clamp(0, toRefund));
       // Cash and card are each paid back the way they were paid, minus anything already refunded that way.
@@ -1461,7 +1461,7 @@ class _CancelDialogState extends State<_CancelDialog> {
         byMethod['${r['method']}'] = (byMethod['${r['method']}'] ?? 0) - n(r['amount']).toDouble();
       }
       byMethod.removeWhere((_, v) => v < 0.005);
-      final toCustomer = round2(byMethod.values.fold<double>(0, (s, v) => s + v));
+      final toCustomer = round2(byMethod.values.fold<double>(0.0, (s, v) => s + v));
       // One id per refund line, so pressing the button again after a bad connection cannot pay it back twice.
       Future<void> refund(double amount, String method) => AppDb.rpc('issue_refund', params: {
             'p_order_id': id,

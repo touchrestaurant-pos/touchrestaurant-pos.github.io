@@ -457,8 +457,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   Future<void> _printList() async {
     final list = [..._rows]..sort((x, y) => '${x['name']}'.toLowerCase().compareTo('${y['name']}'.toLowerCase()));
-    final owed = list.fold<double>(0, (t, r) => t + n(r['balance']).toDouble());
-    final od = list.fold<double>(0, (t, r) => t + n(r['overdue']).toDouble());
+    final owed = list.fold<double>(0.0, (t, r) => t + n(r['balance']).toDouble());
+    final od = list.fold<double>(0.0, (t, r) => t + n(r['overdue']).toDouble());
     await Printing.layoutPdf(
       name: 'Debtors-list',
       onLayout: (_) => partyListPdf(
@@ -556,8 +556,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     }
 
     final shown = _rows.where(match).toList();
-    final owed = _rows.fold<double>(0, (s, a) => s + n(a['balance']).toDouble());
-    final overdue = _rows.fold<double>(0, (s, a) => s + n(a['overdue']).toDouble());
+    final owed = _rows.fold<double>(0.0, (s, a) => s + n(a['balance']).toDouble());
+    final overdue = _rows.fold<double>(0.0, (s, a) => s + n(a['overdue']).toDouble());
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [

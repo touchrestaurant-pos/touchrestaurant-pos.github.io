@@ -176,8 +176,8 @@ class _ViewState extends State<_View> {
         if (inRange(_moves[k]) && (_reason == 'all' || _moves[k]['reason'] == _reason)) k
     ];
     final inView = [for (final k in shown) _moves[k]];
-    final totalIn = inView.where((m) => n(m['qty_change']) > 0).fold<double>(0, (s, m) => s + n(m['qty_change']).toDouble());
-    final totalOut = inView.where((m) => n(m['qty_change']) < 0).fold<double>(0, (s, m) => s + n(m['qty_change']).toDouble());
+    final totalIn = inView.where((m) => n(m['qty_change']) > 0).fold<double>(0.0, (s, m) => s + n(m['qty_change']).toDouble());
+    final totalOut = inView.where((m) => n(m['qty_change']) < 0).fold<double>(0.0, (s, m) => s + n(m['qty_change']).toDouble());
     final unit = '${i['unit']}';
     Widget fact(String l, String v) => SizedBox(
           width: 190,

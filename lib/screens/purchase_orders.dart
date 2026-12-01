@@ -160,7 +160,7 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         '${'${p['created_at']}'.substring(0, 10)} · ${(p['purchase_order_lines'] as List?)?.length ?? 0} items · '
-                        '${money(((p['purchase_order_lines'] as List?) ?? const []).fold<double>(0, (s, l) => s + n(l['qty']) * n(l['unit_cost']).toDouble()))} excl. VAT'),
+                        '${money(((p['purchase_order_lines'] as List?) ?? const []).fold<double>(0.0, (s, l) => s + n(l['qty']) * n(l['unit_cost']).toDouble()))} excl. VAT'),
                     trailing: Chip(
                       label: Text(const {'draft': 'Draft', 'sent': 'Sent', 'received': 'Received', 'cancelled': 'Cancelled'}[p['status']] ??
                           '${p['status']}'),
@@ -222,7 +222,7 @@ class _PoEditorState extends State<_PoEditor> {
   }
 
   Map<String, dynamic>? _item(String id) => LocalStore.row('stock_items', id);
-  double get _total => _lines.fold<double>(0, (s, l) => s + l.q * l.c);
+  double get _total => _lines.fold<double>(0.0, (s, l) => s + l.q * l.c);
   Map<String, dynamic>? get _sup => LocalStore.row('suppliers', _supplier);
 
   Future<void> _addLine() async {

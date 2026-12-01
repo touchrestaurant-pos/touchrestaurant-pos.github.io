@@ -217,7 +217,7 @@ class _MenuScreenState extends State<MenuScreen> {
       ..sort((a, b) => '${_stockItem(a['stock_item_id'])?['name']}'.compareTo('${_stockItem(b['stock_item_id'])?['name']}'));
     double lineCost(Map<String, dynamic> l) =>
         n(l['qty']) * (1 + n(l['waste_pct']) / 100) * n(_stockItem(l['stock_item_id'])?['avg_cost']);
-    final cost = lines.fold<double>(0, (t, l) => t + lineCost(l));
+    final cost = lines.fold<double>(0.0, (t, l) => t + lineCost(l));
     String q(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
     Widget fact(String l, String v, {Color? color}) => SizedBox(
           width: 170,

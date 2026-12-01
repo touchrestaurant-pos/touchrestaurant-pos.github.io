@@ -35,6 +35,23 @@ class LocalSchema {
       alter table public.company_settings add column if not exists show_item_images boolean not null default false;
       alter table public.company_settings add column if not exists wallpaper_seconds integer not null default 8;
     ''',
+    // Data loaded into a store database carries its own credit-note, invoice, PO,
+    // account and receipt numbers, but the counters that hand out the NEXT number
+    // stayed at 1, so the first refund or new account clashed with an existing one
+    // ("duplicate key ... refunds_credit_note_no_key"). Move every counter past the
+    // highest number already used. Never moves a counter backwards.
+    '038_sync_number_counters': '''
+      select setval('public.credit_note_seq', m, true) from (select max(credit_note_no) m from public.refunds) t
+        where m is not null and m > (select case when is_called then last_value else last_value - 1 end from public.credit_note_seq);
+      select setval('public.invoice_seq', m, true) from (select max(invoice_no) m from public.orders) t
+        where m is not null and m > (select case when is_called then last_value else last_value - 1 end from public.invoice_seq);
+      select setval('public.po_seq', m, true) from (select max(nullif(regexp_replace(po_no, '[^0-9]', '', 'g'), '')::bigint) m from public.purchase_orders) t
+        where m is not null and m > (select case when is_called then last_value else last_value - 1 end from public.po_seq);
+      select setval('public.account_no_seq', m, true) from (select max(nullif(regexp_replace(account_no, '[^0-9]', '', 'g'), '')::bigint) m from public.customer_accounts) t
+        where m is not null and m > (select case when is_called then last_value else last_value - 1 end from public.account_no_seq);
+      select setval('public.account_receipt_seq', m, true) from (select max(receipt_no) m from public.account_transactions) t
+        where m is not null and m > (select case when is_called then last_value else last_value - 1 end from public.account_receipt_seq)
+    ''',
   };
 
   /// Runs any steps this database has not had yet. Never throws: a database the

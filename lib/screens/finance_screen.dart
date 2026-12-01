@@ -385,7 +385,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final total = _rows.fold<double>(0, (s, r) => s + n(r['amount']).toDouble());
+    final total = _rows.fold<double>(0.0, (s, r) => s + n(r['amount']).toDouble());
     return ListView(padding: const EdgeInsets.all(20), children: [
       _RangeBar(
           from: _from,
@@ -473,7 +473,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
   }
 
   Future<void> _printList(List<Map<String, dynamic>> suppliers) async {
-    final owing = suppliers.fold<double>(0, (s, r) => s + n(r['owing']).toDouble());
+    final owing = suppliers.fold<double>(0.0, (s, r) => s + n(r['owing']).toDouble());
     await Printing.layoutPdf(
       name: 'Creditors-list',
       onLayout: (_) => partyListPdf(
@@ -490,8 +490,8 @@ class _SuppliersTabState extends State<_SuppliersTab> {
     final suppliers = _l('suppliers');
     final deliveries = _l('deliveries');
     final payments = _l('payments');
-    final owing = suppliers.fold<double>(0, (s, r) => s + (n(r['owing']) > 0 ? n(r['owing']).toDouble() : 0));
-    final overpaid = suppliers.fold<double>(0, (s, r) => s + (n(r['owing']) < 0 ? -n(r['owing']).toDouble() : 0));
+    final owing = suppliers.fold<double>(0.0, (s, r) => s + (n(r['owing']) > 0 ? n(r['owing']).toDouble() : 0));
+    final overpaid = suppliers.fold<double>(0.0, (s, r) => s + (n(r['owing']) < 0 ? -n(r['owing']).toDouble() : 0));
     String supName(dynamic id) => '${LocalStore.row('suppliers', id)?['name'] ?? 'Supplier'}';
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [

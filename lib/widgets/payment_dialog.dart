@@ -29,7 +29,7 @@ Future<List<Map<String, dynamic>>?> collectPayments(BuildContext context, double
   final taken = <Map<String, dynamic>>[];
   var balance = round2(total);
   while (balance > tenderSlack) {
-    final paid = taken.fold<double>(0, (s, p) => s + n(p['amount']).toDouble());
+    final paid = taken.fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble());
     final got = await showPaymentDialog(context, balance, alreadyPaid: paid);
     if (!context.mounted) return taken.isEmpty ? null : taken;
     if (got == null) {
@@ -50,7 +50,7 @@ Future<List<Map<String, dynamic>>?> collectPayments(BuildContext context, double
       continue;
     }
     taken.addAll(got);
-    balance = round2(balance - got.fold<double>(0, (s, p) => s + n(p['amount']).toDouble()));
+    balance = round2(balance - got.fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble()));
   }
   return taken;
 }
@@ -114,7 +114,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   /// What cash covers of the bill, used to work out "balance on card".
   double get _cashPart => splitTender(due: widget.due, cash: _num(_cash), tip: _num(_card) > 0 ? 0 : _tipValue)
       .payments
-      .fold<double>(0, (s, p) => s + n(p['amount']).toDouble());
+      .fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble());
 
   void _setCash(double v) => setState(() => _cash.text = v.toStringAsFixed(2));
   void _setCard(double v) => setState(() => _card.text = v <= 0 ? '' : v.toStringAsFixed(2));

@@ -157,7 +157,7 @@ class _LevelsTabState extends State<_LevelsTab> {
           if (_filter == 'out') return n(i['qty_on_hand']) <= 0;
           return true;
         }).toList();
-        final value = all.fold<double>(0, (s, i) => s + n(i['qty_on_hand']) * n(i['avg_cost']));
+        final value = all.fold<double>(0.0, (s, i) => s + n(i['qty_on_hand']) * n(i['avg_cost']));
         void open(Map<String, dynamic> i) => showStockItemView(context, i,
             onAdjust: () => _adjust(context, i),
             onEdit: () => _editItem(context, i),
@@ -858,7 +858,7 @@ class GrvEditorState extends State<GrvEditor> {
     return null;
   }
 
-  double get _subtotal => _lines.fold<double>(0, (s, l) => s + l.total);
+  double get _subtotal => _lines.fold<double>(0.0, (s, l) => s + l.total);
 
   String _nextNo() {
     var max = 0;
@@ -1064,7 +1064,7 @@ class GrvEditorState extends State<GrvEditor> {
     // VAT only on standard-rated items (fresh produce, milk and so on carry none).
     final vat = round2(_lines
             .where((l) => (_item(l.itemId)?['vat_type'] ?? 'standard') == 'standard')
-            .fold<double>(0, (s, l) => s + l.total) *
+            .fold<double>(0.0, (s, l) => s + l.total) *
         rate /
         100);
     final isNew = widget.grv == null;
@@ -1316,7 +1316,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
   double _owing(String id) => n(_bal[id]?['owing']).toDouble();
 
   Future<void> _printList(List<Map<String, dynamic>> list) async {
-    final total = list.fold<double>(0, (s, r) => s + _owing('${r['id']}'));
+    final total = list.fold<double>(0.0, (s, r) => s + _owing('${r['id']}'));
     await Printing.layoutPdf(
       name: 'Creditors-list',
       onLayout: (_) => partyListPdf(
@@ -1387,8 +1387,8 @@ class _SuppliersTabState extends State<_SuppliersTab> {
           }
           return true;
         }).toList();
-        final owed = _bal.values.fold<double>(0, (t, r) => t + (n(r['owing']) > 0 ? n(r['owing']).toDouble() : 0));
-        final paid = _bal.values.fold<double>(0, (t, r) => t + n(r['paid']).toDouble());
+        final owed = _bal.values.fold<double>(0.0, (t, r) => t + (n(r['owing']) > 0 ? n(r['owing']).toDouble() : 0));
+        final paid = _bal.values.fold<double>(0.0, (t, r) => t + n(r['paid']).toDouble());
         return ListView(padding: const EdgeInsets.all(16), children: [
           Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Text('Suppliers (creditors)', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),

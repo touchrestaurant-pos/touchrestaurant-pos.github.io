@@ -45,8 +45,8 @@ class ReceiptData {
   double get vat => n(order['vat']).toDouble();
   double get subtotal => n(order['subtotal']).toDouble();
   double get discount => n(order['discount']).toDouble();
-  double get paidAmount => payments.fold<double>(0, (s, p) => s + n(p['amount']).toDouble());
-  double get tips => payments.fold<double>(0, (s, p) => s + n(p['tip']).toDouble());
+  double get paidAmount => payments.fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble());
+  double get tips => payments.fold<double>(0.0, (s, p) => s + n(p['tip']).toDouble());
   DateTime get when => parseTime(order['created_at']) ?? DateTime.now();
   String get vatNumber => '${company['vat_number'] ?? ''}'.trim();
 
@@ -306,7 +306,7 @@ List<RLine> _paymentLines(ReceiptData r) {
   if (onAcct.isNotEmpty) {
     final first = onAcct.first;
     out.add(const RLine.divider());
-    out.add(RLine.row('Charged to account', money(onAcct.fold<double>(0, (s, p) => s + n(p['amount']).toDouble())), size: 8, bold: true));
+    out.add(RLine.row('Charged to account', money(onAcct.fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble())), size: 8, bold: true));
     out.add(RLine.note('${first['account_name'] ?? ''} (${first['account_no'] ?? ''})'));
     if ('${first['account_vat_no'] ?? ''}'.isNotEmpty) out.add(RLine.note('Customer VAT no: ${first['account_vat_no']}'));
     if ('${first['account_address'] ?? ''}'.isNotEmpty) out.add(RLine.note('${first['account_address']}'));
@@ -318,8 +318,8 @@ List<RLine> _paymentLines(ReceiptData r) {
   if (r.tips > 0) out.add(RLine.row('Tip (thank you)', money(r.tips), size: 8));
   final received = pays
       .where((p) => p['method'] == 'cash' && n(p['change_given']) > 0)
-      .fold<double>(0, (s, p) => s + n(p['tendered']).toDouble());
-  final change = pays.fold<double>(0, (s, p) => s + n(p['change_given']).toDouble());
+      .fold<double>(0.0, (s, p) => s + n(p['tendered']).toDouble());
+  final change = pays.fold<double>(0.0, (s, p) => s + n(p['change_given']).toDouble());
   if (change > 0) {
     out.add(RLine.row('Cash received', money(received), size: 8));
     out.add(RLine.row('Change', money(change), size: 8));
@@ -330,7 +330,7 @@ List<RLine> _paymentLines(ReceiptData r) {
 /// Zero-rated and exempt items, shown separately as a tax invoice requires.
 List<RLine> _vatSplit(ReceiptData r) {
   final byType = <String, double>{};
-  final itemsTotal = r.items.fold<double>(0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
+  final itemsTotal = r.items.fold<double>(0.0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
   if (itemsTotal <= 0) return const [];
   final factor = r.total / itemsTotal;
   for (final i in r.items) {
@@ -765,11 +765,11 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
   Future<void> _loadRefunds() async {
     if (!_canRefund) return;
     try {
-      final rows = await AppDb.from('refunds')
+      final rows = (await AppDb.from('refunds')
           .select('amount, credit_note_no')
           .eq('order_id', widget.orderId)
-          .order('created_at');
-      final sum = rows.fold<double>(0, (s, e) => s + n(e['amount']).toDouble());
+          .order('created_at')) as List;
+      final sum = rows.fold<double>(0.0, (s, e) => s + n(e['amount']).toDouble());
       if (mounted) {
         setState(() {
           _refunded = sum;

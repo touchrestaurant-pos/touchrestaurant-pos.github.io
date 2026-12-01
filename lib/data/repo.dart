@@ -319,9 +319,9 @@ class OrderRepo {
     final id = LocalStore.newId();
     final ref = await _nextRef();
     final now = _nowIso();
-    final t = Totals(lines.fold<double>(0, (s, l) => s + l.total), discount, vatRate(),
-        standardTotal: lines.where((l) => l.vatType == 'standard').fold<double>(0, (s, l) => s + l.total));
-    final paidSoFar = payments.fold<double>(0, (s, p) => s + n(p['amount']).toDouble());
+    final t = Totals(lines.fold<double>(0.0, (s, l) => s + l.total), discount, vatRate(),
+        standardTotal: lines.where((l) => l.vatType == 'standard').fold<double>(0.0, (s, l) => s + l.total));
+    final paidSoFar = payments.fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble());
 
     await LocalStore.insert('orders', {
       'id': id,
@@ -381,7 +381,7 @@ class OrderRepo {
       LocalStore.rows('payments').where((p) => p['order_id'] == orderId).toList();
 
   static double paidAmount(String orderId) =>
-      round2(paymentsFor(orderId).fold<double>(0, (s, p) => s + n(p['amount']).toDouble()));
+      round2(paymentsFor(orderId).fold<double>(0.0, (s, p) => s + n(p['amount']).toDouble()));
 
   static double balance(String orderId) {
     final o = LocalStore.row('orders', orderId);
@@ -424,10 +424,10 @@ class OrderRepo {
     final o = LocalStore.row('orders', orderId);
     if (o == null) return;
     final items = itemsFor(orderId).where((i) => i['voided'] != true);
-    final itemsTotal = items.fold<double>(0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
+    final itemsTotal = items.fold<double>(0.0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
     final standard = items
         .where((i) => (i['vat_type'] ?? 'standard') == 'standard')
-        .fold<double>(0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
+        .fold<double>(0.0, (s, i) => s + n(i['qty']) * n(i['unit_price']).toDouble());
     final t = Totals(itemsTotal, n(o['discount']).toDouble(), vatRate(), standardTotal: standard);
     await LocalStore.patch('orders', orderId, {
       'subtotal': t.subtotal,

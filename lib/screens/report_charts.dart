@@ -352,7 +352,7 @@ class _PieCardState extends State<PieCard> {
       return _chartCard(widget.title, const Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
           note: widget.note);
     }
-    final total = data.fold<double>(0, (s, p) => s + p.value);
+    final total = data.fold<double>(0.0, (s, p) => s + p.value);
     final sel = _sel != null && _sel! < data.length ? data[_sel!] : null;
     final chart = SizedBox(
       height: 200,

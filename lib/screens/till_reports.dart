@@ -198,11 +198,11 @@ class CashFlowReport extends StatelessWidget {
         range: range,
         builder: (context, d) {
           final flow = _l(d['cash_flow']);
-          double sum(String k) => flow.fold<double>(0, (s, r) => s + n(r[k]).toDouble());
+          double sum(String k) => flow.fold<double>(0.0, (s, r) => s + n(r[k]).toDouble());
           double inn(Map r) => n(r['sales']).toDouble() + n(r['accounts']).toDouble() + n(r['float_in']).toDouble();
           double out(Map r) => n(r['refunds']).toDouble() + n(r['credit_back']).toDouble() + n(r['payouts']).toDouble();
-          final totalIn = flow.fold<double>(0, (s, r) => s + inn(r));
-          final totalOut = flow.fold<double>(0, (s, r) => s + out(r));
+          final totalIn = flow.fold<double>(0.0, (s, r) => s + inn(r));
+          final totalOut = flow.fold<double>(0.0, (s, r) => s + out(r));
           final rows = [
             for (final r in flow)
               [

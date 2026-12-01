@@ -229,7 +229,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       bg = const Color(0xFFF8D7DB);
     } else if (o['paid'] != true) {
       final paid = fromServer
-          ? ((o['payments'] as List?) ?? const []).fold<double>(0, (s, p) => s + n((p as Map)['amount']).toDouble())
+          ? ((o['payments'] as List?) ?? const []).fold<double>(0.0, (s, p) => s + n((p as Map)['amount']).toDouble())
           : OrderRepo.paidAmount(o['id'] as String);
       text = paid > 0 ? 'Part paid' : 'Unpaid';
       bg = const Color(0xFFFFF1CC);

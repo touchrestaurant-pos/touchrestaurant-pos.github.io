@@ -764,7 +764,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final r in rows) {
       bySupplier.putIfAbsent('${r['supplier']}', () => []).add(r);
     }
-    final grand = rows.fold<double>(0, (s, r) => s + n(r['est_cost']).toDouble());
+    final grand = rows.fold<double>(0.0, (s, r) => s + n(r['est_cost']).toDouble());
 
     return ListView(padding: const EdgeInsets.all(20), children: [
       Wrap(spacing: 12, runSpacing: 12, children: [
@@ -863,7 +863,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               '',
               '',
               '',
-              money(e.value.fold<double>(0, (s, r) => s + n(r['est_cost']).toDouble()))
+              money(e.value.fold<double>(0.0, (s, r) => s + n(r['est_cost']).toDouble()))
             ],
           ),
           action: TextButton.icon(
@@ -889,7 +889,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _usage() {
     final rows = _list('usage');
-    final cost = rows.fold<double>(0, (s, r) => s + n(r['cost_used']).toDouble());
+    final cost = rows.fold<double>(0.0, (s, r) => s + n(r['cost_used']).toDouble());
     return ListView(padding: const EdgeInsets.all(20), children: [
       Wrap(spacing: 12, runSpacing: 12, children: [
         _tile('Ingredient cost used', money(cost), sub: 'From sales, at average cost'),
@@ -941,7 +941,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _valuation() {
     final purchases = _list('purchases');
-    final total = purchases.fold<double>(0, (s, p) => s + n(p['total']).toDouble());
+    final total = purchases.fold<double>(0.0, (s, p) => s + n(p['total']).toDouble());
     return ListView(padding: const EdgeInsets.all(20), children: [
       Wrap(spacing: 12, runSpacing: 12, children: [
         _tile('Stock on hand (value)', money(n(_data?['valuation_total'])),
