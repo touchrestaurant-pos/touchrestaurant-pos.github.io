@@ -1464,11 +1464,14 @@ class _ProductTile extends StatelessWidget {
                 children: [
                   Text(money(price),
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: out ? Brand.muted : Brand.navy)),
-                  // Stock is only shown when it matters, so the buttons stay easy to read.
+                  // How many can still be made, small so the name and price stay the focus.
                   if (out)
                     const _Badge('Out of stock', Brand.muted, Colors.white)
                   else if (low)
-                    _Badge('$left left', const Color(0xFFFBE3A6), const Color(0xFF7A4B00)),
+                    _Badge('$left left', const Color(0xFFFBE3A6), const Color(0xFF7A4B00))
+                  else if (left < 9000)
+                    Text('$left left',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Brand.green)),
                 ],
               ),
             ],
