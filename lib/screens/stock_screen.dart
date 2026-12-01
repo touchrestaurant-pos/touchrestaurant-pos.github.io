@@ -192,12 +192,18 @@ class _LevelsTabState extends State<_LevelsTab> {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Use first: expiring within 3 days',
+                  const Text('Use first: expired or expiring within 3 days',
                       style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF7A4B00))),
                   for (final l in expiring.take(8))
-                    Text(
-                        '${LocalStore.row('stock_items', l['stock_item_id'])?['name']} · expires ${l['expiry_date']} '
-                        '(${posted[l['grv_id']]?['grv_no'] ?? ''}, received ${_qty(l['received_qty'])})'),
+                    Builder(builder: (_) {
+                      final d = DateTime.tryParse('${l['expiry_date']}');
+                      final gone = d != null && d.isBefore(DateTime(today.year, today.month, today.day));
+                      return Text(
+                          '${LocalStore.row('stock_items', l['stock_item_id'])?['name']} · ${gone ? 'EXPIRED' : 'expires'} ${l['expiry_date']} '
+                          '(${posted[l['grv_id']]?['grv_no'] ?? ''}, received ${_qty(l['received_qty'])})'
+                          '${gone ? ' - check it and write it off if it is bad' : ''}',
+                          style: gone ? const TextStyle(color: Brand.red, fontWeight: FontWeight.w600) : null);
+                    }),
                 ]),
               ),
             ),

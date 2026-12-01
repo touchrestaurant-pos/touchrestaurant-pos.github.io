@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -753,6 +754,7 @@ class _ReceiptDialog extends StatefulWidget {
 class _ReceiptDialogState extends State<_ReceiptDialog> {
   double _refunded = 0;
   List<int> _notes = [];
+  Map<String, double> _backBy = {}; // refunded so far, per payment method
 
   bool get _canRefund => const ['admin', 'supervisor'].contains(AuthService.instance.role);
 
@@ -766,13 +768,19 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
     if (!_canRefund) return;
     try {
       final rows = (await AppDb.from('refunds')
-          .select('amount, credit_note_no')
+          .select('amount, credit_note_no, method')
           .eq('order_id', widget.orderId)
           .order('created_at')) as List;
       final sum = rows.fold<double>(0.0, (s, e) => s + n(e['amount']).toDouble());
+      final back = <String, double>{};
+      for (final e in rows) {
+        final m = '${e['method']}';
+        back[m] = (back[m] ?? 0) + n(e['amount']).toDouble();
+      }
       if (mounted) {
         setState(() {
           _refunded = sum;
+          _backBy = back;
           _notes = [for (final e in rows) if (e['credit_note_no'] != null) n(e['credit_note_no']).toInt()];
         });
       }
@@ -829,30 +837,73 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
       _say('This order has already been fully refunded.');
       return;
     }
-    final amount = TextEditingController(text: remaining.toStringAsFixed(2));
     final reason = TextEditingController();
     final hasAcct = r.payments.any((p) => p['method'] == 'account');
     final hasEft = r.payments.any((p) => p['method'] == 'eft');
+    // What can still go back each way: the database refuses a refund that is more
+    // than was paid that way, so show those limits up front.
+    final paidBy = <String, double>{};
+    for (final p in r.payments) {
+      final m = '${p['method']}';
+      paidBy[m] = (paidBy[m] ?? 0) + n(p['amount']).toDouble();
+    }
+    double left(String m) => math.max(0, round2((paidBy[m] ?? 0) - (_backBy[m] ?? 0)));
+    String label(String m) => switch (m) {
+          'cash' => 'cash',
+          'card_manual' => 'card',
+          'eft' => 'EFT',
+          'account' => 'account',
+          _ => m,
+        };
     String method = r.payments.isNotEmpty ? '${r.payments.first['method']}' : 'cash';
+    if (left(method) <= 0) {
+      for (final m in paidBy.keys) {
+        if (left(m) > 0) {
+          method = m;
+          break;
+        }
+      }
+    }
+    double cap(String m) => paidBy.isEmpty ? remaining : math.min(remaining, left(m));
+    final amount = TextEditingController(text: cap(method).toStringAsFixed(2));
+    final multi = paidBy.length > 1;
     bool restock = !r.cancelled;
     final refundId = LocalStore.newId(); // one id per dialog: a retry cannot refund twice
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final a = double.tryParse(amount.text.replaceAll(',', '.'));
-        final valid = a != null && a > 0 && a <= remaining + 0.001 && reason.text.trim().isNotEmpty;
+        final limit = cap(method);
+        final over = a != null && a > limit + 0.001;
+        final valid = a != null && a > 0 && !over && reason.text.trim().isNotEmpty;
         return AlertDialog(
           title: Text('Refund order #${r.ref}'),
           content: SizedBox(
             width: 380,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Paid ${money(r.paidAmount)}${_refunded > 0 ? ', already refunded ${money(_refunded)}' : ''}. Refundable: ${money(remaining)}'),
+              if (multi)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                      'Still refundable: ${[for (final m in paidBy.keys) '${money(left(m))} ${label(m)}'].join(' · ')}',
+                      style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                ),
               const SizedBox(height: 12),
               TextField(
                   controller: amount,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => set(() {}),
-                  decoration: const InputDecoration(labelText: 'Refund amount', prefixText: 'R')),
+                  decoration: InputDecoration(
+                      labelText: 'Refund amount',
+                      prefixText: 'R',
+                      errorText: over
+                          ? (limit < remaining - 0.001
+                              ? (limit <= 0
+                                  ? 'Nothing was paid by ${label(method)}. Refund it the way it was paid.'
+                                  : 'Only ${money(limit)} was paid by ${label(method)}. Refund the rest another way.')
+                              : 'No more than ${money(limit)} can be refunded.')
+                          : null)),
               const SizedBox(height: 8),
               SegmentedButton<String>(
                 showSelectedIcon: false,
@@ -863,7 +914,11 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                   if (hasAcct) ButtonSegment(value: 'account', label: Text('Account credit')),
                 ],
                 selected: {method},
-                onSelectionChanged: (v) => set(() => method = v.first),
+                onSelectionChanged: (v) => set(() {
+                  method = v.first;
+                  final a = double.tryParse(amount.text.replaceAll(',', '.'));
+                  if (a == null || a > cap(method) + 0.001) amount.text = cap(method).toStringAsFixed(2);
+                }),
               ),
               const SizedBox(height: 8),
               TextField(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -71,8 +72,49 @@ class _CashierScreenState extends State<CashierScreen> {
     );
   }
 
+  /// True when an admin has already closed today at the cash-up. Sales are still
+  /// accepted (a till must never refuse a customer), but they will not be in the
+  /// frozen day-end summary, so the cashier is told.
+  bool _dayClosed = false;
+  Timer? _closedTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkDayClosed();
+    _closedTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDayClosed());
+  }
+
+  Future<void> _checkDayClosed() async {
+    try {
+      final t = DateTime.now();
+      final d = '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+      final rows = (await AppDb.from('day_closes').select('business_date').eq('business_date', d)) as List;
+      if (mounted && rows.isNotEmpty != _dayClosed) setState(() => _dayClosed = rows.isNotEmpty);
+    } catch (_) {
+      // offline or not allowed to read it: no banner
+    }
+  }
+
+  Widget _closedBanner() => Material(
+        color: Brand.amber,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: const [
+            Icon(Icons.lock_clock, size: 20, color: Brand.navy),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                  'Today has been closed at the cash-up. New sales will not be in today\'s day-end summary. Ask an admin to reopen the day.',
+                  style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      );
+
   @override
   void dispose() {
+    _closedTimer?.cancel();
     CustomerDisplay.instance.showIdle();
     _table.dispose();
     _custName.dispose();
@@ -264,7 +306,7 @@ class _CashierScreenState extends State<CashierScreen> {
           if (wide) {
             return Row(
               children: [
-                Expanded(child: Column(children: [_viewSwitch(), Expanded(child: left)])),
+                Expanded(child: Column(children: [if (_dayClosed) _closedBanner(), _viewSwitch(), Expanded(child: left)])),
                 SizedBox(
                   width: 390,
                   child: Material(color: Colors.white, child: _cartPanel(() => setState(() {}))),
@@ -274,6 +316,7 @@ class _CashierScreenState extends State<CashierScreen> {
           }
           return Column(
             children: [
+              if (_dayClosed) _closedBanner(),
               _viewSwitch(),
               Expanded(child: left),
               Material(

@@ -3,6 +3,7 @@ import 'package:printing/printing.dart';
 
 import '../auth/auth_service.dart';
 import '../data/accounts_repo.dart';
+import '../data/app_db.dart';
 import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../receipt/account_docs.dart';
@@ -51,10 +52,32 @@ class _AccountsScreenState extends State<AccountsScreen> {
     try {
       final r = await AccountsRepo.ageing();
       if (mounted) setState(() => _rows = r);
+      _loadWrittenOff();
     } catch (e) {
       if (mounted) setState(() => _error = AccountsRepo.message(e));
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Written-off amount still standing per account, so "Reinstate write-off" only
+  /// shows on accounts that actually have something written off.
+  Map<String, double> _writtenOff = {};
+
+  Future<void> _loadWrittenOff() async {
+    try {
+      final rows = (await AppDb.from('account_transactions')
+          .select('account_id, kind, amount')
+          .inFilter('kind', ['writeoff', 'writeoff_reversal'])) as List;
+      final m = <String, double>{};
+      for (final t in rows) {
+        final id = '${t['account_id']}';
+        // a write-off lowers the balance (negative), a reversal puts it back
+        m[id] = (m[id] ?? 0) - n(t['amount']).toDouble();
+      }
+      if (mounted) setState(() => _writtenOff = m);
+    } catch (_) {
+      // leave the button hidden if this cannot be read
+    }
   }
 
   void _say(String m, {bool error = false}) {
@@ -686,7 +709,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
               if (status != 'stopped') OutlinedButton(onPressed: () => _setStatus(a, 'stopped'), child: const Text('Stop')),
               if (bal < -0.005) FilledButton.tonal(onPressed: () => _refundCredit(a), child: const Text('Refund credit')),
               if (bal > 0.005) OutlinedButton(onPressed: () => _writeOff(a), child: const Text('Write off')),
-              TextButton(onPressed: () => _reinstate(a), child: const Text('Reinstate write-off')),
+              if ((_writtenOff['${a['id']}'] ?? 0) > 0.005)
+                TextButton(onPressed: () => _reinstate(a), child: const Text('Reinstate write-off')),
             ],
           ]),
         ]),

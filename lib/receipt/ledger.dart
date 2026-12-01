@@ -189,9 +189,26 @@ Ledger ledgerFromAccountStatement(Map<String, dynamic> st) {
   final lines = <LedgerLine>[];
   for (final l in raw) {
     final k = kinds[l['kind']] ?? '${l['kind']}';
-    final ref = '${l['invoice_no'] ?? l['ref'] ?? ''}';
+    // Show document numbers the way they are printed: INV-000083, CN-000012.
+    String doc(String prefix, dynamic v) {
+      final s = '${v ?? ''}';
+      return int.tryParse(s) != null ? '$prefix-${s.padLeft(6, '0')}' : s;
+    }
+    final orderRef = '${l['kind'] == 'payment' ? '' : (l['ref'] ?? '')}';
+    final ref = switch (l['kind']) {
+      'sale' when l['invoice_no'] != null => doc('INV', l['invoice_no']),
+      'credit_note' when l['credit_note_no'] != null => doc('CN', l['credit_note_no']),
+      _ => '${l['ref'] ?? ''}',
+    };
     final m = {'cash': 'cash', 'card': 'card', 'eft': 'EFT'}[l['method']];
-    final what = [k, if (ref.isNotEmpty) ref, if (m != null) '($m)', if ('${l['reference'] ?? ''}'.isNotEmpty) '${l['reference']}'].join(' ');
+    final other = '${l['reference'] ?? ''}';
+    final what = [
+      k,
+      if (ref.isNotEmpty) ref,
+      if (orderRef.isNotEmpty && orderRef != ref) '· order #$orderRef',
+      if (m != null) '($m)',
+      if (other.isNotEmpty && other != orderRef) other,
+    ].join(' ');
     final amt = n(l['amount']).toDouble();
     lines.add(LedgerLine(
       date: _day(l['date']),

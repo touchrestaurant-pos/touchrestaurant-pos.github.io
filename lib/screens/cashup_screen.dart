@@ -282,8 +282,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
         ['Discounts given', money(n(sm['discounts']))],
         ['Refunds', money(n(sm['refunds']))],
         ['Sales after refunds', money(n(sm['after_refunds']))],
-        ['VAT', money(n(sm['vat']))],
-        ['Sales excl. VAT', money(n(sm['net']))],
+        ['VAT on sales (before refunds)', money(n(sm['vat']))],
+        ['Sales excl. VAT (before refunds)', money(n(sm['net']))],
         ['Tips', money(n(sm['tips']))],
         ['Cash payments', money(n(cash['cash_sales']))],
         ['Card payments', money(n(cash['card_sales']))],
@@ -305,7 +305,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
             width: 420,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Closed ${'${row['closed_at']}'.replaceFirst('T', ' ').split('.').first} (UTC)',
+                Text('Closed ${_closedAt(row['closed_at'])}',
                     style: const TextStyle(color: Brand.muted, fontSize: 12)),
                 const SizedBox(height: 8),
                 for (final l in lines) _row(l[0], l[1]),
@@ -643,8 +643,12 @@ class _CashUpScreenState extends State<CashUpScreen> {
                       DataCell(Text(money(n(h['variance'])),
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: n(h['variance']) == 0 ? Brand.green : Brand.red))),
-                      DataCell(Text(money(n(h['card_sales']) - n(h['card_refunds'])))),
+                              // short = red, over = amber, spot on = green
+                              color: n(h['variance']).abs() < 0.005
+                                  ? Brand.green
+                                  : (n(h['variance']) < 0 ? Brand.red : Brand.amber)))),
+                      // same figure as "Card total to match against the machine" (tips are on the card too)
+                      DataCell(Text(money(n(h['card_sales']) + n(h['card_tips']) - n(h['card_refunds'])))),
                       DataCell(Text('${h['notes'] ?? ''}')),
                     ]),
                 ]),
@@ -654,4 +658,12 @@ class _CashUpScreenState extends State<CashUpScreen> {
         ),
     ]);
   }
+}
+
+/// When the day was closed, in this computer's local time (the database stores UTC).
+String _closedAt(dynamic v) {
+  final t = parseTime(v)?.toLocal();
+  if (t == null) return '${v ?? ''}';
+  String two(int x) => x.toString().padLeft(2, '0');
+  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }

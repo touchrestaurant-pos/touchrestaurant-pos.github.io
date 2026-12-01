@@ -17,7 +17,7 @@ class DashboardScreen extends StatelessWidget {
       listenable: SyncService.instance,
       builder: (context, _) {
         final products = LocalStore.rows('products').length;
-        final stock = LocalStore.rows('stock_items');
+        final stock = LocalStore.rows('stock_items').where((s) => s['active'] != false).toList();
         final low =
             stock.where((s) => n(s['qty_on_hand']) < n(s['min_level'])).length;
         final orders = LocalStore.rows('orders');
@@ -51,7 +51,7 @@ class DashboardScreen extends StatelessWidget {
               children: [
                 if (const ['admin', 'supervisor'].contains(auth.role))
                   _Stat(value: money(todaySales), label: 'SALES TODAY', colour: Brand.gold, onTap: () => _details(context, 'sales')),
-                _Stat(value: '$open', label: 'OPEN ORDERS', colour: Brand.red, onTap: () => _details(context, 'open')),
+                _Stat(value: '$open', label: 'IN THE KITCHEN', colour: Brand.red, onTap: () => _details(context, 'open')),
                 _Stat(value: '$low', label: 'LOW STOCK', colour: Brand.amber, onTap: () => _details(context, 'low')),
                 _Stat(value: '$products', label: 'MENU ITEMS', colour: Brand.green, onTap: () => _details(context, 'menu')),
                 _Stat(value: '${stock.length}', label: 'STOCK ITEMS', colour: Brand.navyLight, onTap: () => _details(context, 'stock')),
@@ -146,7 +146,7 @@ Widget _row(String title, String sub, String trailing, {Color? color}) => ListTi
 void _details(BuildContext context, String kind) {
   final orders = LocalStore.rows('orders');
   final items = LocalStore.rows('order_items');
-  final stock = LocalStore.rows('stock_items');
+  final stock = LocalStore.rows('stock_items').where((s) => s['active'] != false).toList();
   final products = LocalStore.rows('products');
   final children = <Widget>[];
   String title = '';
@@ -202,10 +202,10 @@ void _details(BuildContext context, String kind) {
         }
       }
     case 'open':
-      title = 'Open orders';
+      title = 'Orders in the kitchen (not collected yet)';
       final open = orders.where((o) => const ['new', 'in_progress', 'ready'].contains(o['status'])).toList()
         ..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
-      if (open.isEmpty) children.add(const Padding(padding: EdgeInsets.all(12), child: Text('No open orders right now.')));
+      if (open.isEmpty) children.add(const Padding(padding: EdgeInsets.all(12), child: Text('Nothing waiting in the kitchen.')));
       const names = {'new': 'New', 'in_progress': 'Being made', 'ready': 'Ready'};
       for (final o in open) {
         final t = parseTime(o['created_at']);
