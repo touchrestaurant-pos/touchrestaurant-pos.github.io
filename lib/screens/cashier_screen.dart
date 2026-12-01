@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_service.dart';
@@ -34,7 +35,7 @@ class CashierScreen extends StatefulWidget {
 class _CashierScreenState extends State<CashierScreen> {
   String? _catId;
   final List<CartLine> _cart = [];
-  String _type = 'eat_in';
+  String _type = 'take_away'; // most orders are take away; Table and Delivery are a tap away
   final _table = TextEditingController();
   final _custName = TextEditingController();
   final _custPhone = TextEditingController();
@@ -46,6 +47,14 @@ class _CashierScreenState extends State<CashierScreen> {
 
   /// When set, the cart adds items to this unpaid order instead of a new one.
   String? _editingOrderId;
+
+  /// Quick find on the menu (F2). Searches every category.
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _cartScroll = ScrollController();
+
+  /// The menu item tapped last, highlighted in the order so the cashier sees where it went.
+  String? _lastProductId;
 
   double get _itemsTotal => round2(_cart.fold<double>(0.0, (s, l) => s + l.total));
   Totals get _totals => Totals(_itemsTotal, _discount, vatRate(),
@@ -83,6 +92,7 @@ class _CashierScreenState extends State<CashierScreen> {
     super.initState();
     _checkDayClosed();
     _closedTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDayClosed());
+    HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   Future<void> _checkDayClosed() async {
@@ -115,6 +125,10 @@ class _CashierScreenState extends State<CashierScreen> {
   @override
   void dispose() {
     _closedTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _search.dispose();
+    _searchFocus.dispose();
+    _cartScroll.dispose();
     CustomerDisplay.instance.showIdle();
     _table.dispose();
     _custName.dispose();
@@ -123,12 +137,12 @@ class _CashierScreenState extends State<CashierScreen> {
     super.dispose();
   }
 
-  Future<void> _add(Map<String, dynamic> p, int left) async {
-    if (left <= 0) {
+  Future<void> _add(Map<String, dynamic> p, int left, {int qty = 1}) async {
+    if (left < qty) {
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('${p['name']} shows as out of stock'),
+          title: Text(left <= 0 ? '${p['name']} shows as out of stock' : 'Only $left ${p['name']} left in stock'),
           content: const Text(
               'The stock count says there is not enough to make this. If you can still make it, sell it anyway and ask the stock person to do a stock count.'),
           actions: [
@@ -142,19 +156,227 @@ class _CashierScreenState extends State<CashierScreen> {
     setState(() {
       final i = _cart.indexWhere((l) => l.productId == p['id'] && l.notes.isEmpty && l.modifierIds.isEmpty);
       if (i >= 0) {
-        _cart[i].qty++;
+        _cart[i].qty += qty;
       } else {
         _cart.add(CartLine(
             productId: p['id'] as String,
             name: p['name'] as String,
+            qty: qty,
             price: n(p['price']).toDouble(),
             vatType: '${p['vat_type'] ?? 'standard'}'));
       }
+      _lastProductId = p['id'] as String;
     });
+    _scrollCartTo(p['id'] as String);
+  }
+
+  /// Keeps the line just added in view in a long order.
+  void _scrollCartTo(String productId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_cartScroll.hasClients) return;
+      final i = _cart.indexWhere((l) => l.productId == productId);
+      if (i < 0) return;
+      final target = i >= _cart.length - 1 ? _cartScroll.position.maxScrollExtent : (i * 72.0);
+      _cartScroll.animateTo(target.clamp(0, _cartScroll.position.maxScrollExtent),
+          duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    });
+  }
+
+  /// Long-press on a menu item: add several at once, or one with a special request.
+  Future<void> _itemOptions(Map<String, dynamic> p, int left) async {
+    final pick = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${p['name']}'),
+        content: SizedBox(
+          width: 360,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('How many?', style: TextStyle(color: Brand.muted)),
+            const SizedBox(height: 10),
+            GridView.count(
+              shrinkWrap: true,
+              crossAxisCount: 4,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.5,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final q in const [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24])
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    onPressed: () => Navigator.pop(ctx, q),
+                    child: Text('$q'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: () => Navigator.pop(ctx, -1),
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Add one with a special request'),
+            ),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      ),
+    );
+    if (pick == null || !mounted) return;
+    if (pick > 0) {
+      await _add(p, left, qty: pick);
+      return;
+    }
+    if (left <= 0) {
+      await _add(p, left); // asks "sell anyway?" first
+      if (!_cart.any((l) => l.productId == p['id'])) return;
+      final added = _cart.lastWhere((l) => l.productId == p['id']);
+      if (added.qty > 1) {
+        added.qty--;
+      } else {
+        _cart.remove(added);
+      }
+    }
+    final line = CartLine(
+        productId: p['id'] as String,
+        name: p['name'] as String,
+        price: n(p['price']).toDouble(),
+        vatType: '${p['vat_type'] ?? 'standard'}');
+    setState(() {
+      _cart.add(line);
+      _lastProductId = line.productId;
+    });
+    _scrollCartTo(line.productId);
+    await _editNotes(line, () => setState(() {}));
+  }
+
+  /// Big table buttons instead of typing a number; busy tables are marked.
+  Future<void> _pickTable(VoidCallback refresh) async {
+    final count = n(companyRow()?['table_count'] ?? 12).toInt();
+    final busy = {
+      for (final o in _openOrders())
+        if (o['order_type'] == 'eat_in' && o['table_no'] != null) '${o['table_no']}'.trim()
+    };
+    final other = TextEditingController(text: _table.text);
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Which table?'),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (count > 0)
+              Flexible(
+                child: GridView.count(
+                  shrinkWrap: true,
+                  crossAxisCount: 5,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.2,
+                  children: [
+                    for (var i = 1; i <= count; i++)
+                      Material(
+                        color: busy.contains('$i') ? const Color(0xFFFFF4D6) : (_table.text.trim() == '$i' ? Brand.navy : Colors.white),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: busy.contains('$i') ? Brand.gold : Brand.border, width: busy.contains('$i') ? 2 : 1)),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => Navigator.pop(ctx, '$i'),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Text('$i',
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    color: _table.text.trim() == '$i' && !busy.contains('$i') ? Colors.white : Brand.navy)),
+                            if (busy.contains('$i'))
+                              const Text('open order', style: TextStyle(fontSize: 10, color: Color(0xFF7A4B00))),
+                          ]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: other,
+                  autofocus: count == 0,
+                  decoration: const InputDecoration(labelText: 'Other table / name (e.g. Patio 2)', isDense: true),
+                  onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(onPressed: () => Navigator.pop(ctx, other.text.trim()), child: const Text('Use')),
+            ]),
+          ]),
+        ),
+        actions: [
+          if (_table.text.trim().isNotEmpty) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('No table')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    _table.text = picked;
+    refresh();
+  }
+
+  /// Clears the order but offers Undo for a few seconds (a mis-tap must not lose a big order).
+  void _clearWithUndo(VoidCallback refresh) {
+    final lines = _cart
+        .map((l) => CartLine(
+            productId: l.productId,
+            name: l.name,
+            price: l.price,
+            qty: l.qty,
+            notes: l.notes,
+            extra: l.extra,
+            vatType: l.vatType,
+            modifierIds: List<String>.from(l.modifierIds)))
+        .toList();
+    final saved = (
+      type: _type,
+      table: _table.text,
+      name: _custName.text,
+      phone: _custPhone.text,
+      address: _custAddress.text,
+      discount: _discount,
+      reason: _discountReason,
+      approval: _discountApproval,
+    );
+    _clear();
+    refresh();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(_bar(
+        'Order cleared (${lines.fold<int>(0, (s, l) => s + l.qty)} items)',
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            if (!mounted) return;
+            setState(() {
+              _cart
+                ..clear()
+                ..addAll(lines);
+              _type = saved.type;
+              _table.text = saved.table;
+              _custName.text = saved.name;
+              _custPhone.text = saved.phone;
+              _custAddress.text = saved.address;
+              _discount = saved.discount;
+              _discountReason = saved.reason;
+              _discountApproval = saved.approval;
+            });
+          },
+        ),
+      ));
   }
 
   void _clear() => setState(() {
         _cart.clear();
+        _type = 'take_away'; // back to the usual order type for the next customer
         _table.clear();
         _custName.clear();
         _custPhone.clear();
@@ -166,6 +388,41 @@ class _CashierScreenState extends State<CashierScreen> {
       });
 
   Future<void> _editNotes(CartLine line, VoidCallback refresh) async {
+    // Two of the same burger, only one "no onion": ask first, then split the line.
+    var target = line;
+    if (line.qty > 1) {
+      final which = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${line.qty} × ${line.name}'),
+          content: const Text('Is the special request for one of them, or for all of them?'),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(130, 52)),
+                onPressed: () => Navigator.pop(ctx, 'one'),
+                child: const Text('Just one')),
+            FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(130, 52)),
+                onPressed: () => Navigator.pop(ctx, 'all'),
+                child: Text('All ${line.qty}')),
+          ],
+        ),
+      );
+      if (which == null) return;
+      if (which == 'one') {
+        target = CartLine(
+            productId: line.productId,
+            name: line.name,
+            price: line.price,
+            notes: line.notes,
+            extra: line.extra,
+            vatType: line.vatType,
+            modifierIds: List<String>.from(line.modifierIds));
+      }
+    }
+    if (!mounted) return;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _NotesDialog(
@@ -174,12 +431,16 @@ class _CashierScreenState extends State<CashierScreen> {
           item: line.name,
           categoryId: LocalStore.row('products', line.productId)?['category_id'] as String?),
     );
-    if (result != null) {
-      line.notes = result['notes'] as String;
-      line.extra = (result['extra'] as num).toDouble();
-      line.modifierIds = (result['modifier_ids'] as List).cast<String>();
-      refresh();
+    if (result == null) return;
+    target.notes = result['notes'] as String;
+    target.extra = (result['extra'] as num).toDouble();
+    target.modifierIds = (result['modifier_ids'] as List).cast<String>();
+    if (!identical(target, line)) {
+      // Take one off the original line and put the changed one right under it.
+      line.qty--;
+      _cart.insert(_cart.indexOf(line) + 1, target);
     }
+    refresh();
   }
 
   Future<void> _editDiscount(VoidCallback refresh) async {
@@ -198,13 +459,10 @@ class _CashierScreenState extends State<CashierScreen> {
   void _toast(String msg, {String? orderId}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(msg),
-        duration: const Duration(seconds: 8),
-        action: orderId == null
-            ? null
-            : SnackBarAction(label: 'Receipt', onPressed: () => showReceiptDialog(context, orderId)),
-      ));
+      ..showSnackBar(_bar(msg,
+          action: orderId == null
+              ? null
+              : SnackBarAction(label: 'Receipt', onPressed: () => showReceiptDialog(context, orderId))));
   }
 
   Future<void> _submit({required bool payNow}) async {
@@ -294,9 +552,69 @@ class _CashierScreenState extends State<CashierScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Keyboard shortcuts for tills with a keyboard: F2 find an item, F9 send and pay
+  /// later, F12 (or Ctrl+Enter) pay, Esc clears the search. Listened for on the
+  /// whole window (not only when something on this screen has focus), and ignored
+  /// while a dialog is open.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.f2) {
+      setState(() => _view = 'menu');
+      _searchFocus.requestFocus();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.f9) {
+      if (_cart.isNotEmpty && _editingOrderId == null) _submit(payNow: false);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.f12 ||
+        (k == LogicalKeyboardKey.enter && HardwareKeyboard.instance.isControlPressed)) {
+      _payShortcut();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.escape && _searchFocus.hasFocus) {
+      if (_search.text.isNotEmpty) {
+        setState(() => _search.clear());
+      } else {
+        _searchFocus.unfocus();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  void _payShortcut() {
+    if (_cart.isEmpty) return;
+    if (_editingOrderId != null) {
+      _submitAdded();
+    } else {
+      _submit(payNow: true);
+    }
+  }
+
+  /// Messages float over the menu side, so they never cover the Pay button.
+  SnackBar _bar(String text, {SnackBarAction? action, Duration duration = const Duration(seconds: 8)}) {
+    final body = MediaQuery.sizeOf(context).width - 90; // minus the side menu
+    final wide = body >= 900;
+    final cart = body >= 1200 ? 420.0 : 380.0;
+    return SnackBar(
+      content: Text(text, style: const TextStyle(fontSize: 15)),
+      duration: duration,
+      action: action,
+      behavior: SnackBarBehavior.floating,
+      margin: wide ? EdgeInsets.only(left: 16, right: cart + 16, bottom: 16) : const EdgeInsets.fromLTRB(12, 0, 12, 84),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _pushDisplay();
+    return _body(context);
+  }
+
+  Widget _body(BuildContext context) {
     return ListenableBuilder(
       listenable: SyncService.instance,
       builder: (context, _) => LayoutBuilder(
@@ -308,13 +626,17 @@ class _CashierScreenState extends State<CashierScreen> {
               children: [
                 Expanded(child: Column(children: [if (_dayClosed) _closedBanner(), _viewSwitch(), Expanded(child: left)])),
                 SizedBox(
-                  width: 390,
-                  child: Material(color: Colors.white, child: _cartPanel(() => setState(() {}))),
+                  width: box.maxWidth >= 1200 ? 420 : 380,
+                  child: Material(
+                      color: Colors.white,
+                      elevation: 4,
+                      child: _cartPanel(() => setState(() {}))),
                 ),
               ],
             );
           }
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_dayClosed) _closedBanner(),
               _viewSwitch(),
@@ -325,11 +647,15 @@ class _CashierScreenState extends State<CashierScreen> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: FilledButton(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(60),
+                          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                       onPressed: _cart.isEmpty && _editingOrderId == null ? null : _openCartSheet,
-                      child: Text(_cart.isEmpty
+                      icon: const Icon(Icons.receipt_long),
+                      label: Text(_cart.isEmpty
                           ? (_editingOrderId != null ? 'Adding to an order · no items yet' : 'No items yet')
-                          : 'View order · $_count items · ${money(_totals.total)}'),
+                          : 'View order · $_count item${_count == 1 ? '' : 's'} · ${money(_totals.total)}'),
                     ),
                   ),
                 ),
@@ -343,26 +669,105 @@ class _CashierScreenState extends State<CashierScreen> {
 
   Widget _viewSwitch() {
     final tables = n(companyRow()?['table_count'] ?? 12).toInt();
+    final open = _openOrders().length;
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Row(children: [
         SegmentedButton<String>(
           showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           segments: [
-            const ButtonSegment(value: 'menu', icon: Icon(Icons.restaurant_menu, size: 18), label: Text('Menu')),
+            ButtonSegment(
+                value: 'menu', icon: const Icon(Icons.restaurant_menu, size: 20), label: compact ? null : const Text('Menu'), tooltip: 'Menu'),
             if (tables > 0)
-              const ButtonSegment(value: 'tables', icon: Icon(Icons.table_restaurant, size: 18), label: Text('Tables')),
+              ButtonSegment(
+                  value: 'tables',
+                  icon: const Icon(Icons.table_restaurant, size: 20),
+                  label: compact ? null : const Text('Tables'),
+                  tooltip: 'Tables'),
           ],
           selected: {tables > 0 ? _view : 'menu'},
           onSelectionChanged: (s) => setState(() => _view = s.first),
         ),
-        const Spacer(),
-        TextButton.icon(
+        const SizedBox(width: 12),
+        Expanded(
+          child: _view == 'menu'
+              ? SizedBox(
+                  height: 48,
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) {
+                      // Enter adds the item when the search leaves exactly one.
+                      final hits = _searchHits();
+                      if (hits.length == 1) {
+                        final p = hits.first;
+                        final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
+                        _add(p, (Catalog.canMakeAll()[p['id']] ?? 9999) - inCart);
+                        setState(() => _search.clear());
+                      }
+                      _searchFocus.requestFocus();
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Find an item (F2)',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => setState(() => _search.clear())),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                  ),
+                )
+              : const SizedBox(),
+        ),
+        const SizedBox(width: 12),
+        if (compact)
+          IconButton.filledTonal(
+            tooltip: 'Open orders',
             onPressed: () => _showOpenOrders(),
-            icon: const Icon(Icons.receipt_long, size: 18),
-            label: Text('Open orders · ${_openOrders().length}')),
+            icon: Badge(
+              isLabelVisible: open > 0,
+              label: Text('$open'),
+              child: const Icon(Icons.receipt_long),
+            ),
+          )
+        else
+        SizedBox(
+          height: 48,
+          child: open > 0
+              ? FilledButton.tonalIcon(
+                  onPressed: () => _showOpenOrders(),
+                  icon: const Icon(Icons.receipt_long, size: 20),
+                  label: Text('Open orders · $open'))
+              : OutlinedButton.icon(
+                  onPressed: () => _showOpenOrders(),
+                  icon: const Icon(Icons.receipt_long, size: 20),
+                  label: const Text('Open orders')),
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: 'Cancel an order',
+          onPressed: _showCancel,
+          icon: const Icon(Icons.cancel_outlined, color: Brand.red),
+        ),
       ]),
     );
+  }
+
+  /// Menu items matching the search box (every category), or null when not searching.
+  List<Map<String, dynamic>> _searchHits() {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    final words = q.split(RegExp(r'\s+'));
+    return Catalog.products(null).where((p) {
+      final name = '${p['name']} ${p['description'] ?? ''}'.toLowerCase();
+      return words.every(name.contains);
+    }).toList();
   }
 
   static List<Map<String, dynamic>> _openOrders() => LocalStore.rows('orders')
@@ -446,76 +851,112 @@ class _CashierScreenState extends State<CashierScreen> {
 
   Widget _products() {
     final cats = Catalog.categories();
-    final products = Catalog.products(_catId);
+    final searching = _search.text.trim().isNotEmpty;
+    final products = searching ? _searchHits() : Catalog.products(_catId);
     final canMake = Catalog.canMakeAll();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    final grid = products.isEmpty
+        ? Center(
+            child: Text(searching ? 'No menu item matches "${_search.text.trim()}"' : 'No menu items yet',
+                style: const TextStyle(color: Brand.muted, fontSize: 16)))
+        : ListenableBuilder(
+            listenable: MediaStore.instance,
+            builder: (context, _) {
+              // Pictures on the buttons only when switched on in Settings and at least one item has one.
+              final pics = companyRow()?['show_item_images'] == true &&
+                  products.any((p) => MediaStore.instance.imageMeta('products', p['id']) != null);
+              return GridView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 210,
+                    mainAxisExtent: pics ? 206 : 112,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10),
+                itemCount: products.length,
+                itemBuilder: (context, i) {
+                  final p = products[i];
+                  final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
+                  final left = (canMake[p['id']] ?? 9999) - inCart;
+                  return _ProductTile(
+                    name: p['name'] as String,
+                    description: (p['description'] ?? '') as String,
+                    price: n(p['price']),
+                    left: left,
+                    inCart: inCart,
+                    showPicture: pics,
+                    picture: pics ? MediaStore.instance.imageFor('products', p['id']) : null,
+                    onTap: () => _add(p, left),
+                    onLongPress: () => _itemOptions(p, left),
+                  );
+                },
+              );
+            },
+          );
+
+    void pickCat(String? id) => setState(() {
+          _catId = id;
+          _search.clear();
+        });
+
+    return LayoutBuilder(builder: (context, box) {
+      // Wide screens: categories as a tall column of big buttons, all visible at once
+      // (a sideways strip hides the ones that do not fit).
+      if (box.maxWidth >= 640) {
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            width: 150,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+              children: [
+                _CategoryButton(label: 'All', selected: _catId == null && !searching, onTap: () => pickCat(null)),
+                for (final c in cats)
+                  _CategoryButton(
+                    label: c['name'] as String,
+                    selected: _catId == c['id'] && !searching,
+                    onTap: () => pickCat(c['id'] as String),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(child: grid),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
           height: 64,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             children: [
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(label: const Text('All'), selected: _catId == null, onSelected: (_) => setState(() => _catId = null)),
+                child: ChoiceChip(
+                    label: const Text('All'),
+                    labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    selected: _catId == null && !searching,
+                    onSelected: (_) => pickCat(null)),
               ),
               for (final c in cats)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
                     label: Text(c['name'] as String),
-                    selected: _catId == c['id'],
-                    onSelected: (_) => setState(() => _catId = c['id'] as String),
+                    labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    selected: _catId == c['id'] && !searching,
+                    onSelected: (_) => pickCat(c['id'] as String),
                   ),
                 ),
             ],
           ),
         ),
-        Expanded(
-          child: products.isEmpty
-              ? const Center(child: Text('No menu items yet'))
-              : ListenableBuilder(
-                  listenable: MediaStore.instance,
-                  builder: (context, _) {
-                    // Pictures on the buttons only when switched on in Settings and at least one item has one.
-                    final pics = companyRow()?['show_item_images'] == true &&
-                        products.any((p) => MediaStore.instance.imageMeta('products', p['id']) != null);
-                    return GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 230,
-                          mainAxisExtent: pics ? 206 : 116,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12),
-                      itemCount: products.length,
-                      itemBuilder: (context, i) {
-                        final p = products[i];
-                        final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
-                        final left = (canMake[p['id']] ?? 9999) - inCart;
-                        return _ProductTile(
-                          name: p['name'] as String,
-                          description: (p['description'] ?? '') as String,
-                          price: n(p['price']),
-                          left: left,
-                          inCart: inCart,
-                          showPicture: pics,
-                          picture: pics ? MediaStore.instance.imageFor('products', p['id']) : null,
-                          onTap: () => _add(p, left),
-                        );
-                      },
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
+        Expanded(child: grid),
+      ]);
+    });
   }
 
   Widget _cartPanel(VoidCallback refresh, {VoidCallback? onDone}) {
     final editing = _editingOrder;
     final t = _totals;
+    final count = _count;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -524,6 +965,8 @@ class _CashierScreenState extends State<CashierScreen> {
             color: const Color(0xFFFFF4D6),
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
             child: Row(children: [
+              const Icon(Icons.playlist_add, color: Color(0xFF7A4B00)),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                     'Adding items to order #${editing['order_ref']}'
@@ -539,54 +982,71 @@ class _CashierScreenState extends State<CashierScreen> {
             ]),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text(editing != null ? 'Items to add' : 'Current order',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  ),
-                  TextButton(onPressed: _showCancel, child: const Text('Cancel an order')),
+                  Text(editing != null ? 'Items to add' : 'Current order',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 8),
+                  if (count > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: Brand.navy, borderRadius: BorderRadius.circular(10)),
+                      child: Text('$count item${count == 1 ? '' : 's'}',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                    ),
                 ],
               ),
               if (editing == null) ...[
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 'eat_in', label: Text('Eat in')),
-                    ButtonSegment(value: 'take_away', label: Text('Take away')),
-                    ButtonSegment(value: 'delivery', label: Text('Delivery')),
-                  ],
-                  selected: {_type},
-                  onSelectionChanged: (s) {
-                    _type = s.first;
-                    refresh();
-                  },
-                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  for (final e in const [
+                    ('take_away', 'Take away', Icons.shopping_bag_outlined),
+                    ('eat_in', 'Table', Icons.table_restaurant),
+                    ('delivery', 'Delivery', Icons.delivery_dining),
+                  ])
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: e.$1 == 'delivery' ? 0 : 6),
+                        child: _TypeButton(
+                          label: e.$2,
+                          icon: e.$3,
+                          selected: _type == e.$1,
+                          onTap: () {
+                            _type = e.$1;
+                            refresh();
+                            // Table chosen: ask which one straight away.
+                            if (e.$1 == 'eat_in' && _table.text.trim().isEmpty) _pickTable(refresh);
+                          },
+                        ),
+                      ),
+                    ),
+                ]),
                 if (_type == 'eat_in') ...[
                   const SizedBox(height: 8),
                   // A gentle reminder, not a block: the order can still be sent without a table.
-                  TextField(
-                    controller: _table,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => refresh(),
-                    decoration: _table.text.trim().isEmpty
-                        ? InputDecoration(
-                            labelText: 'Table number',
-                            isDense: true,
-                            labelStyle: const TextStyle(color: Brand.red),
-                            helperText: 'Eat in: remember to choose the table number',
-                            helperStyle: const TextStyle(color: Brand.red),
-                            enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Brand.red, width: 1.5)),
-                            focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Brand.red, width: 2)),
+                  SizedBox(
+                    height: 48,
+                    child: _table.text.trim().isEmpty
+                        ? OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF7A4B00),
+                                backgroundColor: const Color(0xFFFFF4D6),
+                                side: const BorderSide(color: Brand.gold, width: 1.5)),
+                            onPressed: () => _pickTable(refresh),
+                            icon: const Icon(Icons.table_restaurant),
+                            label: const Text('Choose a table', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                           )
-                        : const InputDecoration(labelText: 'Table number', isDense: true),
+                        : OutlinedButton.icon(
+                            onPressed: () => _pickTable(refresh),
+                            icon: const Icon(Icons.table_restaurant),
+                            label: Text(
+                                int.tryParse(_table.text.trim()) != null ? 'Table ${_table.text.trim()}' : _table.text.trim(),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          ),
                   ),
                 ],
                 if (_type != 'eat_in') ...[
@@ -602,14 +1062,17 @@ class _CashierScreenState extends State<CashierScreen> {
                         child: TextField(
                             controller: _custPhone,
                             keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(labelText: 'Phone', isDense: true))),
+                            onChanged: (_) => refresh(),
+                            decoration: InputDecoration(
+                                labelText: _type == 'delivery' ? 'Phone (required)' : 'Phone', isDense: true))),
                   ]),
                 ],
                 if (_type == 'delivery') ...[
                   const SizedBox(height: 8),
                   TextField(
                       controller: _custAddress,
-                      decoration: const InputDecoration(labelText: 'Delivery address', isDense: true)),
+                      onChanged: (_) => refresh(),
+                      decoration: const InputDecoration(labelText: 'Delivery address (required)', isDense: true)),
                 ],
               ],
             ],
@@ -618,76 +1081,125 @@ class _CashierScreenState extends State<CashierScreen> {
         const Divider(height: 1),
         Expanded(
           child: _cart.isEmpty
-              ? const Center(child: Text('Tap items to add them', style: TextStyle(color: Brand.muted)))
+              ? Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: const [
+                  Icon(Icons.touch_app_outlined, size: 40, color: Color(0xFFB8C3DE)),
+                  SizedBox(height: 8),
+                  Text('Tap items to add them', style: TextStyle(color: Brand.muted, fontSize: 15)),
+                  SizedBox(height: 4),
+                  Text('Hold an item for more than one or a special request',
+                      style: TextStyle(color: Brand.muted, fontSize: 12)),
+                ]))
               : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  controller: _cartScroll,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   itemCount: _cart.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
                   itemBuilder: (context, i) {
                     final l = _cart[i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              _QtyButton(
-                                icon: Icons.remove,
-                                label: 'Decrease quantity',
-                                onTap: () {
-                                  l.qty--;
-                                  if (l.qty <= 0) _cart.remove(l);
-                                  if (_discount > _itemsTotal) _discount = _itemsTotal;
-                                  refresh();
-                                },
-                              ),
-                              SizedBox(
-                                width: 30,
-                                child: Text('${l.qty}',
-                                    textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
-                              ),
-                              _QtyButton(
-                                icon: Icons.add,
-                                label: 'Increase quantity',
-                                onTap: () {
-                                  l.qty++;
-                                  refresh();
-                                },
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-                              Text(money(l.total), style: const TextStyle(fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 110, top: 4),
-                            child: InkWell(
-                              onTap: () => _editNotes(l, refresh),
-                              child: l.notes.isEmpty
-                                  ? const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 6),
-                                      child: Text('+ Add special request',
-                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.red)),
-                                    )
-                                  : Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                      decoration: BoxDecoration(
-                                          color: const Color(0xFFFBE3A6), borderRadius: BorderRadius.circular(6)),
-                                      child: Text(l.notes.toUpperCase(),
-                                          style: const TextStyle(
-                                              fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF4A2F00))),
-                                    ),
+                    final last = l.productId == _lastProductId;
+                    return Dismissible(
+                      key: ObjectKey(l),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        color: Brand.red,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.delete_outline, color: Colors.white),
+                          SizedBox(width: 6),
+                          Text('Remove', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                      onDismissed: (_) {
+                        _cart.remove(l);
+                        if (_discount > _itemsTotal) _discount = _itemsTotal;
+                        refresh();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        color: last ? const Color(0xFFF4F7FF) : Colors.transparent,
+                        padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                _QtyButton(
+                                  icon: l.qty <= 1 ? Icons.delete_outline : Icons.remove,
+                                  label: l.qty <= 1 ? 'Remove' : 'One less',
+                                  danger: l.qty <= 1,
+                                  onTap: () {
+                                    l.qty--;
+                                    if (l.qty <= 0) _cart.remove(l);
+                                    if (_discount > _itemsTotal) _discount = _itemsTotal;
+                                    refresh();
+                                  },
+                                ),
+                                SizedBox(
+                                  width: 36,
+                                  child: Text('${l.qty}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                                ),
+                                _QtyButton(
+                                  icon: Icons.add,
+                                  label: 'One more',
+                                  onTap: () {
+                                    l.qty++;
+                                    _lastProductId = l.productId;
+                                    refresh();
+                                  },
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => _editNotes(l, refresh),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(l.name,
+                                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis),
+                                      if (l.qty > 1 || l.extra > 0)
+                                        Text('${l.qty} × ${money(l.unitPrice)}',
+                                            style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                                    ]),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(money(l.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                              ],
                             ),
-                          ),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.only(left: 132, top: 2),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _editNotes(l, refresh),
+                                child: l.notes.isEmpty
+                                    ? const Padding(
+                                        padding: EdgeInsets.symmetric(vertical: 6),
+                                        child: Text('+ Special request',
+                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.navyLight)),
+                                      )
+                                    : Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(
+                                            color: const Color(0xFFFBE3A6), borderRadius: BorderRadius.circular(6)),
+                                        child: Text(l.notes.toUpperCase(),
+                                            style: const TextStyle(
+                                                fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF4A2F00))),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
                 ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
           decoration: const BoxDecoration(
             color: Color(0xFFF3F5FA),
             border: Border(top: BorderSide(color: Brand.border)),
@@ -698,10 +1210,6 @@ class _CashierScreenState extends State<CashierScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (editing == null) ...[
-                  Row(children: [
-                    const Expanded(child: Text('Items')),
-                    Text(money(_itemsTotal)),
-                  ]),
                   Row(children: [
                     Expanded(
                       child: Align(
@@ -715,7 +1223,10 @@ class _CashierScreenState extends State<CashierScreen> {
                         ),
                       ),
                     ),
-                    if (_discount > 0) Text('-${money(_discount)}', style: const TextStyle(color: Brand.red)),
+                    if (_discount > 0) ...[
+                      Text('${money(_itemsTotal)}  ', style: const TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough)),
+                      Text('-${money(_discount)}', style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+                    ],
                   ]),
                 ],
                 Row(
@@ -726,12 +1237,14 @@ class _CashierScreenState extends State<CashierScreen> {
                     Text(editing != null ? 'Added (incl. VAT)' : 'Total (incl. VAT)',
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(money(editing != null ? _itemsTotal : t.total),
-                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Brand.navy)),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 if (editing != null)
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(60), textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                     onPressed: _cart.isEmpty
                         ? null
                         : () async {
@@ -743,41 +1256,53 @@ class _CashierScreenState extends State<CashierScreen> {
                 else ...[
                   Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _cart.isEmpty
-                              ? null
-                              : () {
-                                  _clear();
-                                  refresh();
-                                },
-                          child: const Text('Clear'),
+                      SizedBox(
+                        height: 52,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(foregroundColor: Brand.red),
+                          onPressed: _cart.isEmpty ? null : () => _clearWithUndo(refresh),
+                          icon: const Icon(Icons.delete_sweep_outlined),
+                          label: const Text('Clear'),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
-                        flex: 2,
-                        child: OutlinedButton(
-                          onPressed: _cart.isNotEmpty
-                              ? () async {
-                                  await _submit(payNow: false);
-                                  onDone?.call();
-                                }
-                              : null,
-                          child: const Text('Send, pay later'),
+                        child: SizedBox(
+                          height: 52,
+                          child: Tooltip(
+                            message: 'F9',
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                              onPressed: _cart.isNotEmpty
+                                  ? () async {
+                                      await _submit(payNow: false);
+                                      onDone?.call();
+                                    }
+                                  : null,
+                              icon: const Icon(Icons.soup_kitchen_outlined),
+                              label: const Text('Send, pay later'),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: _cart.isNotEmpty
-                        ? () async {
-                            await _submit(payNow: true);
-                            onDone?.call();
-                          }
-                        : null,
-                    child: Text('Pay ${money(t.total)}'),
+                  const SizedBox(height: 8),
+                  Tooltip(
+                    message: 'F12',
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(64),
+                          textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                      onPressed: _cart.isNotEmpty
+                          ? () async {
+                              await _submit(payNow: true);
+                              onDone?.call();
+                            }
+                          : null,
+                      icon: const Icon(Icons.payments_outlined, size: 26),
+                      label: Text(_cart.isEmpty ? 'Pay' : 'Pay ${money(t.total)}'),
+                    ),
                   ),
                 ],
               ],
@@ -789,6 +1314,68 @@ class _CashierScreenState extends State<CashierScreen> {
   }
 }
 
+class _TypeButton extends StatelessWidget {
+  const _TypeButton({required this.label, required this.icon, required this.selected, required this.onTap});
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? Brand.navy : Colors.white,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? Brand.navy : Brand.border, width: 1.5)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          canRequestFocus: false,
+          child: SizedBox(
+            height: 54,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 22, color: selected ? Brand.gold : Brand.navy),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800, color: selected ? Colors.white : Brand.navy)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _CategoryButton extends StatelessWidget {
+  const _CategoryButton({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: selected ? Brand.navy : Colors.white,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? Brand.navy : Brand.border)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            canRequestFocus: false,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 54),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w800, color: selected ? Colors.white : Brand.navy)),
+            ),
+          ),
+        ),
+      );
+}
+
 class _ProductTile extends StatelessWidget {
   const _ProductTile({
     required this.name,
@@ -797,6 +1384,7 @@ class _ProductTile extends StatelessWidget {
     required this.left,
     required this.inCart,
     required this.onTap,
+    this.onLongPress,
     this.showPicture = false,
     this.picture,
   });
@@ -806,13 +1394,14 @@ class _ProductTile extends StatelessWidget {
   final int left;
   final int inCart;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool showPicture;
   final Uint8List? picture;
 
   @override
   Widget build(BuildContext context) {
     final out = left <= 0;
-    final low = !out && left < 25;
+    final low = !out && left < 10;
     final selected = inCart > 0;
     return Material(
       color: out ? const Color(0xFFDDE2EE) : (selected ? const Color(0xFFEAEFFA) : Colors.white),
@@ -823,6 +1412,10 @@ class _ProductTile extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
+        onLongPress: onLongPress,
+        // Tapped, never keyboard-focused: a stray Space/Enter must not add an item.
+        canRequestFocus: false,
+        onSecondaryTap: onLongPress, // right-click with a mouse does the same as a long press
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (showPicture)
             SizedBox(
@@ -851,16 +1444,17 @@ class _ProductTile extends StatelessWidget {
                     child: Text(name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: out ? Brand.muted : Brand.navy)),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.15, color: out ? Brand.muted : Brand.navy)),
                   ),
                   if (selected)
                     Container(
-                      constraints: const BoxConstraints(minWidth: 24),
-                      height: 24,
+                      constraints: const BoxConstraints(minWidth: 30),
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Brand.navy, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: Brand.gold, borderRadius: BorderRadius.circular(15)),
                       child: Text('$inCart',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                          style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w900, fontSize: 15)),
                     ),
                 ],
               ),
@@ -869,14 +1463,12 @@ class _ProductTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(money(price),
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: out ? Brand.muted : Brand.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: out ? Brand.muted : Brand.navy)),
+                  // Stock is only shown when it matters, so the buttons stay easy to read.
                   if (out)
                     const _Badge('Out of stock', Brand.muted, Colors.white)
                   else if (low)
-                    _Badge('Low · $left left', const Color(0xFFFBE3A6), const Color(0xFF7A4B00))
-                  else if (left < 9000)
-                    Text('$left left',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Brand.green)),
+                    _Badge('$left left', const Color(0xFFFBE3A6), const Color(0xFF7A4B00)),
                 ],
               ),
             ],
@@ -904,29 +1496,30 @@ class _Badge extends StatelessWidget {
 }
 
 class _QtyButton extends StatelessWidget {
-  const _QtyButton({required this.icon, required this.label, required this.onTap});
+  const _QtyButton({required this.icon, required this.label, required this.onTap, this.danger = false});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         child: IconButton(
           tooltip: label,
           padding: EdgeInsets.zero,
           style: IconButton.styleFrom(
-            side: const BorderSide(color: Color(0xFFC3CBDD)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            foregroundColor: danger ? Brand.red : Brand.navy,
+            side: BorderSide(color: danger ? const Color(0xFFF0B4B4) : const Color(0xFFC3CBDD)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          icon: Icon(icon, size: 18),
+          icon: Icon(icon, size: 22),
           onPressed: onTap,
         ),
       );
 }
 
-/// Discount on the whole order, as a percentage or a Rand amount, with a reason.
 class _DiscountDialog extends StatefulWidget {
   const _DiscountDialog({required this.itemsTotal, required this.current, required this.reason});
   final double itemsTotal;
