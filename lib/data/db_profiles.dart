@@ -4,6 +4,8 @@ import 'local_store.dart';
 /// Which database this device talks to. "Online" is the built-in cloud database;
 /// the admin can add others (for example the store's own local server) on the sign-in screen.
 /// The choice is saved on this device and used the next time the app starts.
+/// A new install has NO database chosen: the sign-in screen asks for one first
+/// (the cloud is one of the choices, never picked by default).
 ///
 /// Profile types:
 ///   'supabase' — connects via Supabase REST (url + anon key).
@@ -21,12 +23,28 @@ class DbProfiles {
         ...saved,
       ];
 
+  /// '' when this device has not been pointed at a database yet.
   static String get activeName {
     final n = LocalStore.getMeta('db_active') as String?;
-    return all.any((p) => p['name'] == n) ? n! : onlineName;
+    return all.any((p) => p['name'] == n) ? n! : '';
   }
 
-  static Map<String, String> get active => all.firstWhere((p) => p['name'] == activeName);
+  static bool get hasActive => activeName.isNotEmpty;
+
+  static Map<String, String> get active =>
+      all.firstWhere((p) => p['name'] == activeName, orElse: () => const {'name': '', 'type': 'none'});
+
+  /// Devices set up before there was a choice used the cloud without saving that.
+  /// Keep them on it (their unsent sales must still reach it); only a brand-new,
+  /// empty install starts with no database.
+  static Future<void> keepOldDefault() async {
+    if (LocalStore.getMeta('db_active') != null) return;
+    final used = LocalStore.pendingCount > 0 ||
+        LocalStore.getMeta('brand') != null ||
+        LocalStore.rows('staff_profiles').isNotEmpty ||
+        LocalStore.rows('orders').isNotEmpty;
+    if (used) await LocalStore.setMeta('db_active', onlineName);
+  }
 
   /// Whether the active profile uses a direct Postgres connection.
   static bool get isPostgres => active['type'] == 'postgres';
@@ -43,9 +61,12 @@ class DbProfiles {
   static String get pgPassword => active['password'] ?? '';
 
   /// Null when fine, otherwise what is wrong.
-  static String? check(String name, String url, String key) {
+  static bool _taken(String name, String? editing) =>
+      name.trim() == onlineName || saved.any((p) => p['name'] == name.trim() && p['name'] != editing);
+
+  static String? check(String name, String url, String key, {String? editing}) {
     if (name.trim().isEmpty) return 'Give it a name, for example "Main store".';
-    if (name.trim() == onlineName) return 'That name is taken.';
+    if (_taken(name, editing)) return 'That name is already used. Pick another name.';
     final u = Uri.tryParse(url.trim());
     if (u == null || !(u.isScheme('http') || u.isScheme('https')) || u.host.isEmpty) {
       return 'The address must start with http:// or https://, for example http://192.168.1.10:54321';
@@ -55,9 +76,10 @@ class DbProfiles {
   }
 
   /// Validate a postgres-type profile.
-  static String? checkPostgres(String name, String host, String port, String database, String username, String password) {
+  static String? checkPostgres(String name, String host, String port, String database, String username, String password,
+      {String? editing}) {
     if (name.trim().isEmpty) return 'Give it a name, for example "Main store".';
-    if (name.trim() == onlineName) return 'That name is taken.';
+    if (_taken(name, editing)) return 'That name is already used. Pick another name.';
     if (host.trim().isEmpty) return 'Enter the host (e.g. 127.0.0.1 or 192.168.1.10).';
     final p = int.tryParse(port.trim());
     if (p == null || p < 1 || p > 65535) return 'Port must be a number between 1 and 65535.';
@@ -67,36 +89,65 @@ class DbProfiles {
     return null;
   }
 
-  static Future<void> save(String name, String url, String key) async {
-    final list = saved..removeWhere((p) => p['name'] == name.trim());
-    list.add({'name': name.trim(), 'type': 'supabase', 'url': url.trim().replaceAll(RegExp(r'/+$'), ''), 'key': key.trim()});
+  /// Adds a profile, or replaces [editing] (keeping its place in the list and, when it
+  /// is the one in use, keeping it in use under its new name).
+  static Future<void> _put(Map<String, String> profile, {String? editing}) async {
+    final list = saved;
+    final i = list.indexWhere((p) => p['name'] == (editing ?? profile['name']));
+    if (i >= 0) {
+      list[i] = profile;
+    } else {
+      list.add(profile);
+    }
     await LocalStore.setMeta('db_profiles', list);
+    if (editing != null && LocalStore.getMeta('db_active') == editing) {
+      await LocalStore.setMeta('db_active', profile['name']);
+    }
   }
 
-  static Future<void> savePostgres(String name, String host, String port, String database, String username, String password) async {
-    final list = saved..removeWhere((p) => p['name'] == name.trim());
-    list.add({
-      'name': name.trim(),
-      'type': 'postgres',
-      'host': host.trim(),
-      'port': port.trim(),
-      'database': database.trim(),
-      'username': username.trim(),
-      'password': password,
-    });
-    await LocalStore.setMeta('db_profiles', list);
-  }
+  static Future<void> save(String name, String url, String key, {String? editing}) => _put(
+      {'name': name.trim(), 'type': 'supabase', 'url': url.trim().replaceAll(RegExp(r'/+$'), ''), 'key': key.trim()},
+      editing: editing);
 
+  static Future<void> savePostgres(String name, String host, String port, String database, String username, String password,
+          {String? editing}) =>
+      _put({
+        'name': name.trim(),
+        'type': 'postgres',
+        'host': host.trim(),
+        'port': port.trim(),
+        'database': database.trim(),
+        'username': username.trim(),
+        'password': password,
+      }, editing: editing);
+
+  /// Removes a saved database from this device (nothing is deleted on the server).
+  /// Removing the one in use also clears this device's copy of its data and leaves
+  /// the device with no database chosen.
   static Future<void> remove(String name) async {
+    final wasActive = LocalStore.getMeta('db_active') == name;
     await LocalStore.setMeta('db_profiles', saved..removeWhere((p) => p['name'] == name));
-    if (LocalStore.getMeta('db_active') == name) await LocalStore.setMeta('db_active', onlineName);
+    if (wasActive) {
+      await LocalStore.clearData();
+      await LocalStore.setMeta('db_active', '');
+    }
+  }
+
+  /// True when only the name or password differ. Any other change to the database in
+  /// use (address, port, database, user) may point at different data, so this device's
+  /// copy is cleared and downloaded again; that is refused while changes are unsent.
+  static bool sameConnection(Map<String, String> a, Map<String, String> b) {
+    for (final k in const ['type', 'host', 'port', 'database', 'username', 'url', 'key']) {
+      if ((a[k] ?? '') != (b[k] ?? '')) return false;
+    }
+    return true;
   }
 
   /// Switches database. The copy of the old database on this device is removed so the two never mix.
   /// Refused while changes are still waiting to be sent.
   static Future<String?> use(String name) async {
     if (name == activeName) return null;
-    if (LocalStore.pendingCount > 0) {
+    if (hasActive && LocalStore.pendingCount > 0) {
       return '${LocalStore.pendingCount} changes have not been sent to the current database yet. '
           'Sign in and let them sync first, otherwise they would be lost.';
     }

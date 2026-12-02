@@ -34,7 +34,10 @@ Future<void> main(List<String> args) async {
   await MediaStore.instance.init();
   LicenseService.instance.start();
 
-  if (DbProfiles.isPostgres) {
+  await DbProfiles.keepOldDefault();
+  if (!DbProfiles.hasActive) {
+    await _initNoDatabase();
+  } else if (DbProfiles.isPostgres) {
     await _initPostgres();
   } else {
     await _initSupabase();
@@ -53,7 +56,7 @@ Future<void> main(List<String> args) async {
   };
   TabGuard.instance.start();
 
-  if (!DbProfiles.isPostgres) {
+  if (DbProfiles.hasActive && !DbProfiles.isPostgres) {
     Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.session != null) {
         SyncService.instance.syncNow();
@@ -68,6 +71,16 @@ Future<void> main(List<String> args) async {
 
   runApp(const PosApp());
   CustomerDisplay.instance.startIfEnabled();
+}
+
+/// A new install: no database chosen yet. Nothing connects; the sign-in screen asks
+/// for the store's database (then the app is restarted on it).
+Future<void> _initNoDatabase() async {
+  LocalStore.currentUser = () => null;
+  await Supabase.initialize(
+    url: 'http://127.0.0.1:0',
+    anonKey: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiIiLCJpYXQiOjAsImV4cCI6MjAwMDAwMDAwMCwicm9sZSI6ImFub24ifQ.placeholder-key-for-offline-mode-not-used',
+  );
 }
 
 Future<void> _initSupabase() async {

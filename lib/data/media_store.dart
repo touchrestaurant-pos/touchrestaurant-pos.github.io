@@ -85,7 +85,7 @@ class MediaStore extends ChangeNotifier {
   /// missing. Cheap when nothing changed (one small query).
   Future<void> refresh({bool force = false}) async {
     await init();
-    if (_refreshing) return;
+    if (_refreshing || !DbProfiles.hasActive) return;
     if (!force && _lastRefresh != null && DateTime.now().difference(_lastRefresh!) < const Duration(seconds: 45)) {
       return;
     }

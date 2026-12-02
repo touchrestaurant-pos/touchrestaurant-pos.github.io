@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Company name and logo are public, so the login screen can show them.
   Future<void> _loadBrand() async {
-    if (DbProfiles.isPostgres) return; // Skip Supabase call in postgres mode.
+    if (DbProfiles.isPostgres || !DbProfiles.hasActive) return; // only the cloud database is read this way
     try {
       final row = await Supabase.instance.client
           .from('company_settings')
@@ -55,17 +55,35 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Pick which database this device uses, or add another one.
   Future<void> _chooseDatabase() async {
     final started = DbProfiles.activeName;
+    var activeEdited = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        Future<void> addSupabase() async {
-          final name = TextEditingController(), url = TextEditingController(), key = TextEditingController();
+        /// Before saving a change to the database in use: anything other than the name or
+        /// password needs this device's copy cleared, which is refused while changes are unsent.
+        /// Returns an error to show, or null to go ahead.
+        Future<String?> beforeEditingActive(Map<String, String> old, Map<String, String> updated) async {
+          if (old['name'] != DbProfiles.activeName) return null;
+          activeEdited = true;
+          if (DbProfiles.sameConnection(old, updated)) return null;
+          if (LocalStore.pendingCount > 0) {
+            return '${LocalStore.pendingCount} changes on this device have not reached this database yet. '
+                'Sign in and let them sync before changing its address, or remove it to start again.';
+          }
+          await LocalStore.clearData();
+          return null;
+        }
+
+        Future<void> addSupabase([Map<String, String>? existing]) async {
+          final name = TextEditingController(text: existing?['name']),
+              url = TextEditingController(text: existing?['url']),
+              key = TextEditingController(text: existing?['key']);
           String? err;
           final ok = await showDialog<bool>(
             context: ctx,
             builder: (d) => StatefulBuilder(
               builder: (d, set2) => AlertDialog(
-                title: const Text('Add Supabase database'),
+                title: Text(existing == null ? 'Add cloud database' : 'Edit ${existing['name']}'),
                 content: SizedBox(
                   width: 420,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -87,7 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
                   FilledButton(
                       onPressed: () {
-                        final e = DbProfiles.check(name.text, url.text, key.text);
+                        final e = DbProfiles.check(name.text, url.text, key.text, editing: existing?['name']);
                         if (e != null) {
                           set2(() => err = e);
                         } else {
@@ -100,24 +118,33 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
           if (ok == true) {
-            await DbProfiles.save(name.text, url.text, key.text);
+            if (existing != null) {
+              final e = await beforeEditingActive(existing,
+                  {'type': 'supabase', 'url': url.text.trim().replaceAll(RegExp(r'/+$'), ''), 'key': key.text.trim()});
+              if (e != null) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e)));
+                return;
+              }
+            }
+            await DbProfiles.save(name.text, url.text, key.text, editing: existing?['name']);
             set(() {});
           }
         }
 
-        Future<void> addPostgres() async {
-          final name = TextEditingController();
-          final host = TextEditingController(text: '127.0.0.1');
-          final port = TextEditingController(text: '5432');
-          final database = TextEditingController(text: 'restopos');
-          final username = TextEditingController(text: 'postgres');
-          final password = TextEditingController();
+        Future<void> addPostgres([Map<String, String>? existing]) async {
+          final name = TextEditingController(text: existing?['name']);
+          final host = TextEditingController(text: existing?['host'] ?? '127.0.0.1');
+          final port = TextEditingController(text: existing?['port'] ?? '5432');
+          final database = TextEditingController(text: existing?['database'] ?? 'restopos');
+          final username = TextEditingController(text: existing?['username'] ?? 'postgres');
+          final password = TextEditingController(text: existing?['password']);
+          var showPassword = false;
           String? err;
           final ok = await showDialog<bool>(
             context: ctx,
             builder: (d) => StatefulBuilder(
               builder: (d, set2) => AlertDialog(
-                title: const Text('Add local database'),
+                title: Text(existing == null ? 'Add local database' : 'Edit ${existing['name']}'),
                 content: SizedBox(
                   width: 420,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -137,8 +164,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       Expanded(
                           child: TextField(
                               controller: password,
-                              obscureText: true,
-                              decoration: const InputDecoration(labelText: 'Password'))),
+                              obscureText: !showPassword,
+                              decoration: InputDecoration(
+                                  labelText: 'Password',
+                                  suffixIcon: IconButton(
+                                      tooltip: showPassword ? 'Hide password' : 'Show password',
+                                      icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility, size: 18),
+                                      onPressed: () => set2(() => showPassword = !showPassword))))),
                     ]),
                     const SizedBox(height: 6),
                     const Text('These are the PostgreSQL connection details on the store computer.',
@@ -152,7 +184,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   FilledButton(
                       onPressed: () {
                         final e = DbProfiles.checkPostgres(
-                            name.text, host.text, port.text, database.text, username.text, password.text);
+                            name.text, host.text, port.text, database.text, username.text, password.text,
+                            editing: existing?['name']);
                         if (e != null) {
                           set2(() => err = e);
                         } else {
@@ -165,9 +198,58 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
           if (ok == true) {
-            await DbProfiles.savePostgres(name.text, host.text, port.text, database.text, username.text, password.text);
+            if (existing != null) {
+              final e = await beforeEditingActive(existing, {
+                'type': 'postgres',
+                'host': host.text.trim(),
+                'port': port.text.trim(),
+                'database': database.text.trim(),
+                'username': username.text.trim(),
+              });
+              if (e != null) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e)));
+                return;
+              }
+            }
+            await DbProfiles.savePostgres(name.text, host.text, port.text, database.text, username.text, password.text,
+                editing: existing?['name']);
             set(() {});
           }
+        }
+
+        Future<void> removeProfile(Map<String, String> p) async {
+          final inUse = p['name'] == DbProfiles.activeName;
+          final unsent = inUse ? LocalStore.pendingCount : 0;
+          final go = await showDialog<bool>(
+            context: ctx,
+            builder: (d) => AlertDialog(
+              title: Text('Remove ${p['name']} from this device?'),
+              content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Nothing is deleted on the database itself. You can add it again later.'),
+                if (inUse) ...[
+                  const SizedBox(height: 8),
+                  const Text('This is the database in use. This device\'s copy of its data is cleared, '
+                      'and you choose or add a database before signing in again.'),
+                ],
+                if (unsent > 0) ...[
+                  const SizedBox(height: 8),
+                  Text('$unsent changes (sales, payments) on this device have NOT reached this database and will be lost.',
+                      style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+                ],
+              ]),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
+                FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Brand.red),
+                    onPressed: () => Navigator.pop(d, true),
+                    child: const Text('Remove')),
+              ],
+            ),
+          );
+          if (go != true) return;
+          if (inUse) activeEdited = true;
+          await DbProfiles.remove(p['name']!);
+          set(() {});
         }
 
         String subtitle(Map<String, String> p) {
@@ -190,15 +272,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   subtitle: Text(subtitle(p), style: const TextStyle(fontSize: 12)),
                   trailing: p['name'] == DbProfiles.onlineName
                       ? null
-                      : IconButton(
-                          tooltip: 'Remove from this device',
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: p['name'] == DbProfiles.activeName
-                              ? null
-                              : () async {
-                                  await DbProfiles.remove(p['name']!);
-                                  set(() {});
-                                }),
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                              tooltip: 'Edit the connection details',
+                              icon: const Icon(Icons.edit_outlined, size: 20),
+                              onPressed: () => p['type'] == 'postgres' ? addPostgres(p) : addSupabase(p)),
+                          IconButton(
+                              tooltip: 'Remove from this device',
+                              icon: const Icon(Icons.delete_outline, size: 20, color: Brand.red),
+                              onPressed: () => removeProfile(p)),
+                        ]),
                   onTap: () async {
                     final err = await DbProfiles.use(p['name']!);
                     if (err != null && ctx.mounted) {
@@ -210,9 +293,9 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
-                    onPressed: addPostgres, icon: const Icon(Icons.dns), label: const Text('Add local database')),
+                    onPressed: () => addPostgres(), icon: const Icon(Icons.dns), label: const Text('Add local database')),
                 OutlinedButton.icon(
-                    onPressed: addSupabase, icon: const Icon(Icons.cloud), label: const Text('Add cloud database')),
+                    onPressed: () => addSupabase(), icon: const Icon(Icons.cloud), label: const Text('Add cloud database')),
               ]),
               const SizedBox(height: 8),
               const Text(
@@ -224,7 +307,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }),
     );
-    if (mounted) setState(() => _restart = _restart || DbProfiles.activeName != started);
+    if (mounted) setState(() => _restart = _restart || activeEdited || DbProfiles.activeName != started);
   }
 
   Future<void> _signIn() async {
@@ -409,8 +492,25 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Text('Database changed. Close the app completely and open it again to sign in.',
                         textAlign: TextAlign.center, style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w700)),
                   ),
+                if (!DbProfiles.hasActive && !_restart)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Text('This device is not connected to a database yet.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      const Text('Add the store\'s database (the server PC\'s address and PostgreSQL password), then sign in.',
+                          textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8C3DE), fontSize: 13)),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                          onPressed: _chooseDatabase, icon: const Icon(Icons.dns), label: const Text('Choose the database')),
+                    ]),
+                  ),
                 FilledButton(
-                  onPressed: _busy || _restart ? null : _signIn,
+                  onPressed: _busy || _restart || !DbProfiles.hasActive ? null : _signIn,
                   child: Text(_busy ? 'Signing in...' : 'Sign in'),
                 ),
                 const SizedBox(height: 16),
@@ -427,7 +527,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     size: 16,
                     color: const Color(0xFFB8C3DE),
                   ),
-                  label: Text('Database: ${DbProfiles.activeName}',
+                  label: Text('Database: ${DbProfiles.hasActive ? DbProfiles.activeName : 'none chosen'}',
                       style: const TextStyle(color: Color(0xFFB8C3DE), fontSize: 13)),
                 ),
                 ListenableBuilder(
