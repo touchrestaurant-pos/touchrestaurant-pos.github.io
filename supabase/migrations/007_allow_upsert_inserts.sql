@@ -1,4 +1,5 @@
 -- The app saves changes as "insert or update", so roles that may update a table also need the insert rule.
+drop policy if exists company_insert on public.company_settings;
 create policy company_insert on public.company_settings for insert to authenticated with check ((select public.my_role()) = 'admin');
 drop policy orders_insert on public.orders;
 create policy orders_insert on public.orders for insert to authenticated
