@@ -456,7 +456,14 @@ class OrderRepo {
 
   static List<Map<String, dynamic>> itemsFor(String orderId) {
     final list = LocalStore.rows('order_items').where((i) => i['order_id'] == orderId).toList();
-    list.sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
+    // Items sent together share a time, so break ties by name and id: the order never changes
+    // when an item is ticked off or edited (a patched row used to jump to the end).
+    list.sort((a, b) {
+      final t = '${a['created_at']}'.compareTo('${b['created_at']}');
+      if (t != 0) return t;
+      final n = '${a['name']}'.compareTo('${b['name']}');
+      return n != 0 ? n : '${a['id']}'.compareTo('${b['id']}');
+    });
     return list;
   }
 

@@ -449,7 +449,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 const SizedBox(height: 10),
                 _row('Cash sales (${s['cash_count']} payments)', money(cashSales)),
                 _row('Cash tips (pay out to staff)', money(cashTips)),
-                _row('Cash refunds', '-${money(cashRefunds)}'),
+                _row('Cash refunds', _minus(cashRefunds)),
                 if (cashOut > 0) _row('Taken out (drops, pay-outs)', '-${money(cashOut)}'),
                 if (cashIn > 0) _row('Added to the drawer', money(cashIn)),
                 if (acctCash > 0) _row('Cash received on accounts', money(acctCash)),
@@ -489,7 +489,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 const SizedBox(height: 8),
                 _row('Card sales', money(n(s['card_sales']))),
                 _row('Card slips to match', '${s['card_slips']}'),
-                _row('Card refunds', '-${money(n(s['card_refunds']))}'),
+                _row('Card refunds', _minus(n(s['card_refunds']))),
                 _row('Card tips (pay out to staff)', money(n(s['card_tips']))),
                 if (acctSales > 0 || n(s?['acct_card']) > 0 || n(s?['acct_eft']) > 0) ...[
                   const Divider(),
@@ -509,7 +509,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                   const SizedBox(height: 8),
                   _row('EFT sales', money(n(s['eft_sales']))),
                   _row('EFT payments to match', '${s['eft_count'] ?? 0}'),
-                  _row('EFT refunds', '-${money(n(s['eft_refunds']))}'),
+                  _row('EFT refunds', _minus(n(s['eft_refunds']))),
                   _row('EFT total to match against the bank', money(n(s['eft_sales']) - n(s['eft_refunds'])), bold: true),
                   const SizedBox(height: 8),
                   const Text('Not in the till drawer. Check these against the bank statement or banking app, using the references on each slip.',
@@ -674,3 +674,6 @@ String _closedAt(dynamic v) {
   String two(int x) => x.toString().padLeft(2, '0');
   return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
+
+/// "-R12.00", but plain "R0.00" when there is nothing to take off.
+String _minus(num v) => v == 0 ? money(0) : '-${money(v)}';

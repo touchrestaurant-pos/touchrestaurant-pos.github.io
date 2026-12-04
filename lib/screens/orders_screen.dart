@@ -217,7 +217,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     const types = {'eat_in': 'Eat in', 'take_away': 'Take away', 'delivery': 'Delivery'};
     final items = _items(o, fromServer).map((e) => '${e['qty']}x ${e['name']}').join(', ');
     final who = '${o['customer_name'] ?? ''}'.trim();
-    return '$when · ${types[o['order_type']] ?? ''}${o['table_no'] != null ? ' ${o['table_no']}' : ''}'
+    final table = '${o['table_no'] ?? ''}'.trim();
+    final type = table.isNotEmpty ? 'Table $table' : (types[o['order_type']] ?? '');
+    return '$when · $type'
         '${who.isEmpty ? '' : ' · $who'}\n$items';
   }
 
