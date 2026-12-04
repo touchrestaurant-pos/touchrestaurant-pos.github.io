@@ -34,8 +34,17 @@ class _CashUpScreenState extends State<CashUpScreen> {
   bool _loading = false;
   bool _saving = false;
   final _float = TextEditingController(text: '0');
+  bool _floatTyped = false; // once someone types a float, a reload never overwrites it
   final _counted = TextEditingController();
   final _notes = TextEditingController();
+  final _cardMachine = TextEditingController();
+  // Count by notes and coins (remembered on this PC) or type one total.
+  bool _byNotes = LocalStore.getMeta('cashup_by_notes') == true;
+  static const _denoms = <String, double>{
+    '200': 200, '100': 100, '50': 50, '20': 20, '10': 10,
+    '5': 5, '2': 2, '1': 1, '0.5': 0.5, '0.2': 0.2, '0.1': 0.1,
+  };
+  final Map<String, TextEditingController> _den = {for (final k in _denoms.keys) k: TextEditingController()};
 
   @override
   void initState() {
@@ -48,6 +57,10 @@ class _CashUpScreenState extends State<CashUpScreen> {
     _float.dispose();
     _counted.dispose();
     _notes.dispose();
+    _cardMachine.dispose();
+    for (final c in _den.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -55,6 +68,40 @@ class _CashUpScreenState extends State<CashUpScreen> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   double _num(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
+
+  int _qty(String k) => int.tryParse(_den[k]!.text.trim()) ?? 0;
+
+  /// Total of the notes and coins typed in.
+  double get _denomTotal => round2(_denoms.entries.fold<double>(0, (t, e) => t + _qty(e.key) * e.value));
+
+  /// The cash counted: from the notes and coins, or the one total typed in.
+  double? get _countedValue {
+    if (_byNotes) return _den.values.any((c) => c.text.trim().isNotEmpty) ? _denomTotal : null;
+    return _counted.text.trim().isEmpty ? null : _num(_counted);
+  }
+
+  void _clearCount() {
+    _counted.clear();
+    _notes.clear();
+    _cardMachine.clear();
+    for (final c in _den.values) {
+      c.clear();
+    }
+  }
+
+  void _moveDay(int days) {
+    final next = _day.add(Duration(days: days));
+    if (next.isAfter(DateTime.now())) return;
+    setState(() {
+      _day = next;
+      _clearCount();
+    });
+    _load();
+  }
+
+  static const _historyCols =
+      'id,business_date,staff_id,opening_float,expected_cash,counted_cash,variance,card_sales,card_tips,card_refunds,'
+      'card_machine_total,recounts,notes,created_at';
 
   Future<void> _load() async {
     setState(() {
@@ -65,14 +112,20 @@ class _CashUpScreenState extends State<CashUpScreen> {
       final res = await AppDb.rpc('cash_up_summary', params: {'p_date': _d(_day), 'p_staff': _staff});
       _sum = Map<String, dynamic>.from(res as Map);
       try {
-        final hist = await AppDb.from('cash_ups').select().order('created_at', ascending: false).limit(14);
+        dynamic hist;
+        try {
+          hist = await AppDb.from('cash_ups').select(_historyCols).order('business_date', ascending: false).limit(30);
+        } catch (_) {
+          // a database from before the notes-and-coins update
+          hist = await AppDb.from('cash_ups').select().order('business_date', ascending: false).limit(30);
+        }
         _history = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        // A second count on the same day starts from the float used in the first one.
-        final prev = _history
-            .where((h) => '${h['business_date']}'.startsWith(_d(_day)) && h['staff_id'] == _staff)
-            .toList();
-        if (prev.isNotEmpty && _num(_float) == 0 && n(prev.first['opening_float']) > 0) {
-          _float.text = n(prev.first['opening_float']).toStringAsFixed(2);
+        // The float starts as this drawer's float on this day, or else its float last time.
+        if (!_floatTyped) {
+          final mine = _history.where((h) => h['staff_id'] == _staff).toList();
+          final same = mine.where((h) => '${h['business_date']}'.startsWith(_d(_day))).toList();
+          final pick = same.isNotEmpty ? same.first : (mine.isNotEmpty ? mine.first : null);
+          if (pick != null && n(pick['opening_float']) > 0) _float.text = n(pick['opening_float']).toStringAsFixed(2);
         }
       } catch (_) {
         // History is optional: keep the summary on screen.
@@ -86,13 +139,16 @@ class _CashUpScreenState extends State<CashUpScreen> {
   }
 
   Future<void> _save(double expected, double variance) async {
+    final counted = _countedValue ?? 0;
+    final replacing = _sum?['done'] != null;
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Save this cash-up?'),
+        title: Text(replacing ? 'Replace the earlier cash-up?' : 'Save this cash-up?'),
         content: Text(
-            'Expected ${money(expected)}, counted ${money(_num(_counted))}. '
-            '${variance == 0 ? 'The drawer balances.' : (variance > 0 ? 'Over by ${money(variance)}.' : 'Short by ${money(-variance)}.')}'),
+            'Expected ${money(expected)}, counted ${money(counted)}. '
+            '${variance == 0 ? 'The drawer balances.' : (variance > 0 ? 'Over by ${money(variance)}.' : 'Short by ${money(-variance)}.')}'
+            '${replacing ? '\n\nThis count replaces the one saved earlier for this day. The earlier count stays in the audit log.' : ''}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Check again')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save cash-up')),
@@ -101,20 +157,39 @@ class _CashUpScreenState extends State<CashUpScreen> {
     );
     if (go != true) return;
     setState(() => _saving = true);
+    final base = {
+      'p_date': _d(_day),
+      'p_float': _num(_float),
+      'p_counted': counted,
+      'p_notes': _notes.text.trim(),
+      'p_staff': _staff,
+    };
+    final denoms = {
+      if (_byNotes)
+        for (final k in _denoms.keys)
+          if (_qty(k) > 0) k: _qty(k),
+    };
+    final machine = _cardMachine.text.trim().isEmpty ? null : _num(_cardMachine);
     try {
-      await AppDb.rpc('save_cash_up', params: {
-        'p_date': _d(_day),
-        'p_float': _num(_float),
-        'p_counted': _num(_counted),
-        'p_notes': _notes.text.trim(),
-        'p_staff': _staff,
-      });
-      _counted.clear();
-      _notes.clear();
+      try {
+        await AppDb.rpc('save_cash_up', params: {
+          ...base,
+          'p_denominations': denoms.isEmpty ? null : denoms,
+          'p_card_machine': machine,
+        });
+      } catch (e) {
+        // A database that has not had the notes-and-coins update yet: save the totals only.
+        final t = '$e'.toLowerCase();
+        if (!(t.contains('does not exist') || t.contains('could not find the function') || t.contains('pgrst202'))) rethrow;
+        await AppDb.rpc('save_cash_up', params: base);
+      }
+      _clearCount();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cash-up saved.')));
       }
       await _load();
+      // The usual next step after the whole day's count: close the day.
+      if (mounted && _staff == null && _sum?['closed'] != true) await _closeDay(afterSave: true);
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
@@ -231,7 +306,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
     }
   }
 
-  Future<void> _closeDay() async {
+  Future<void> _closeDay({bool afterSave = false}) async {
     final unpaid = LocalStore.rows('orders').where((o) {
       final t = parseTime(o['created_at']);
       return o['paid'] != true && o['status'] != 'void' && t != null && _d(t) == _d(_day);
@@ -239,14 +314,14 @@ class _CashUpScreenState extends State<CashUpScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Close ${_d(_day)}?'),
+        title: Text(afterSave ? 'Cash-up saved. Close ${_d(_day)} now?' : 'Close ${_d(_day)}?'),
         content: Text([
           if (_sum?['done'] == null) 'No cash-up has been saved for this day yet.',
           if (unpaid > 0) '$unpaid order${unpaid == 1 ? ' is' : 's are'} still unpaid.',
           'Closing freezes the figures and locks cash-ups and cash movements. Only an admin can reopen the day.',
         ].join('\n\n')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not yet')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(afterSave ? 'Later' : 'Not yet')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Close the day')),
         ],
       ),
@@ -354,6 +429,51 @@ class _CashUpScreenState extends State<CashUpScreen> {
         ]),
       );
 
+  /// One line per note and coin: how many, and what they come to.
+  Widget _notesAndCoins() {
+    String label(String k) => _denoms[k]! >= 1 ? 'R$k' : '${(_denoms[k]! * 100).round()}c';
+    Widget line(String k) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            SizedBox(
+              width: 56,
+              child: Text(label(k), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
+            ),
+            SizedBox(
+              width: 84,
+              child: TextField(
+                controller: _den[k],
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(isDense: true, hintText: '0'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(_qty(k) == 0 ? '' : money(_qty(k) * _denoms[k]!),
+                  textAlign: TextAlign.right, style: const TextStyle(color: Brand.muted)),
+            ),
+          ]),
+        );
+    final notes = [for (final k in const ['200', '100', '50', '20', '10']) line(k)];
+    final coins = [for (final k in const ['5', '2', '1', '0.5', '0.2', '0.1']) line(k)];
+    return LayoutBuilder(builder: (context, box) {
+      final two = box.maxWidth > 460;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (two)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(children: [const _Head('Notes'), ...notes])),
+            const SizedBox(width: 18),
+            Expanded(child: Column(children: [const _Head('Coins'), ...coins])),
+          ])
+        else ...[const _Head('Notes'), ...notes, const _Head('Coins'), ...coins],
+        const Divider(),
+        _row('Counted', money(_denomTotal), bold: true),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _sum;
@@ -372,7 +492,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
         .where((p) => p['active'] != false && const ['cashier', 'supervisor', 'admin'].contains(p['role']))
         .toList()
       ..sort((a, b) => '${a['full_name']}'.compareTo('${b['full_name']}'));
-    final counted = _counted.text.trim().isEmpty ? null : _num(_counted);
+    final counted = _countedValue;
     final variance = counted == null ? 0.0 : round2(counted - expected);
     final done = s?['done'] as Map?;
 
@@ -389,7 +509,9 @@ class _CashUpScreenState extends State<CashUpScreen> {
       ]),
       const SizedBox(height: 8),
       Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        OutlinedButton.icon(
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'Day before', onPressed: _loading ? null : () => _moveDay(-1), icon: const Icon(Icons.chevron_left)),
+          OutlinedButton.icon(
           icon: const Icon(Icons.calendar_today, size: 16),
           label: Text(_d(_day)),
           onPressed: () async {
@@ -399,11 +521,19 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 firstDate: DateTime.now().subtract(const Duration(days: 90)),
                 lastDate: DateTime.now());
             if (p != null) {
-              setState(() => _day = p);
+              setState(() {
+                _day = p;
+                _clearCount();
+              });
               _load();
             }
           },
         ),
+          IconButton(
+              tooltip: 'Next day',
+              onPressed: _loading || _d(_day) == _d(DateTime.now()) ? null : () => _moveDay(1),
+              icon: const Icon(Icons.chevron_right)),
+        ]),
         DropdownButton<String?>(
           value: _staff,
           items: [
@@ -430,8 +560,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-                  'A cash-up was already saved for this day: expected ${money(n(done['expected_cash']))}, counted ${money(n(done['counted_cash']))}, '
-                  'variance ${money(n(done['variance']))}. You can save another if needed.'),
+                  'A cash-up is saved for this ${_staff == null ? 'day' : 'drawer'}: expected ${money(n(done['expected_cash']))}, counted ${money(n(done['counted_cash']))}, '
+                  'variance ${money(n(done['variance']))}. If you count again, the new count replaces it (the earlier one stays in the audit log).'),
             ),
           ),
         LayoutBuilder(builder: (context, box) {
@@ -444,7 +574,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 TextField(
                     controller: _float,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => _floatTyped = true),
                     decoration: const InputDecoration(labelText: 'Opening float', prefixText: 'R')),
                 const SizedBox(height: 10),
                 _row('Cash sales (${s['cash_count']} payments)', money(cashSales)),
@@ -457,11 +587,30 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 const Divider(),
                 _row('Expected in drawer', money(expected), bold: true),
                 const SizedBox(height: 10),
-                TextField(
-                    controller: _counted,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: 'Cash counted', prefixText: 'R')),
+                Row(children: [
+                  const Expanded(child: Text('Cash counted', style: TextStyle(fontWeight: FontWeight.w700))),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('One total')),
+                      ButtonSegment(value: true, label: Text('Notes & coins')),
+                    ],
+                    selected: {_byNotes},
+                    onSelectionChanged: (v) {
+                      setState(() => _byNotes = v.first);
+                      LocalStore.setMeta('cashup_by_notes', _byNotes);
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                if (!_byNotes)
+                  TextField(
+                      controller: _counted,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(labelText: 'Cash counted', prefixText: 'R'))
+                else
+                  _notesAndCoins(),
                 const SizedBox(height: 8),
                 if (counted != null)
                   Text(
@@ -501,8 +650,28 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 _row('Card total to match against the machine',
                     money(n(s['card_sales']) + n(s['card_tips']) - n(s['card_refunds'])), bold: true),
                 const SizedBox(height: 8),
-                const Text('Compare this with the card machine settlement report for the day.',
-                    style: TextStyle(color: Brand.muted, fontSize: 12)),
+                TextField(
+                    controller: _cardMachine,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                        labelText: 'Card machine settlement total (optional)',
+                        helperText: 'From the end-of-day slip on the card machine. It is saved with the cash-up.',
+                        prefixText: 'R')),
+                if (_cardMachine.text.trim().isNotEmpty)
+                  Builder(builder: (_) {
+                    final diff = round2(_num(_cardMachine) - (n(s['card_sales']) + n(s['card_tips']) - n(s['card_refunds'])));
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                          diff == 0
+                              ? 'The card machine matches.'
+                              : (diff > 0
+                                  ? 'The machine shows ${money(diff)} more than the till. A card sale may not be rung up.'
+                                  : 'The machine shows ${money(-diff)} less than the till. A card payment may not have gone through.'),
+                          style: TextStyle(fontWeight: FontWeight.w800, color: diff == 0 ? Brand.green : Brand.red)),
+                    );
+                  }),
                 if (n(s['eft_sales']) > 0 || n(s['eft_refunds']) > 0) ...[
                   const Divider(),
                   const Text('EFT / bank transfers', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -556,10 +725,26 @@ class _CashUpScreenState extends State<CashUpScreen> {
                           tooltip: 'Remove',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () async {
+                            final go = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Remove this entry?'),
+                                content: Text('${m['category'] ?? _kinds[m['kind']] ?? m['kind']} · ${m['note']} · ${money(n(m['amount']))}'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
+                                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+                                ],
+                              ),
+                            );
+                            if (go != true) return;
                             try {
                               await AppDb.from('cash_movements').delete().eq('id', m['id']);
-                              _load();
-                            } catch (_) {}
+                              await _load();
+                            } on PostgrestException catch (e) {
+                              _say(e.message);
+                            } catch (e) {
+                              _say(dbErrorText(e, 'Removing needs a database connection.'));
+                            }
                           }),
                   ]),
                 ),
@@ -627,20 +812,34 @@ class _CashUpScreenState extends State<CashUpScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Recent cash-ups', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const Text('Tap a row to open that day.', style: TextStyle(color: Brand.muted, fontSize: 12)),
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: DataTable(columns: const [
+                child: DataTable(showCheckboxColumn: false, columns: const [
                   DataColumn(label: Text('Date')),
                   DataColumn(label: Text('Drawer')),
                   DataColumn(label: Text('Expected'), numeric: true),
                   DataColumn(label: Text('Counted'), numeric: true),
                   DataColumn(label: Text('Variance'), numeric: true),
                   DataColumn(label: Text('Card total'), numeric: true),
+                  DataColumn(label: Text('Card machine'), numeric: true),
+                  DataColumn(label: Text('Counts'), numeric: true),
                   DataColumn(label: Text('Notes')),
                 ], rows: [
                   for (final h in _history)
-                    DataRow(cells: [
+                    DataRow(
+                        onSelectChanged: (_) {
+                          final d = DateTime.tryParse('${h['business_date']}'.substring(0, 10));
+                          if (d == null) return;
+                          setState(() {
+                            _day = d;
+                            _staff = h['staff_id'] as String?;
+                            _clearCount();
+                          });
+                          _load();
+                        },
+                        cells: [
                       DataCell(Text('${h['business_date']}')),
                       DataCell(Text(h['staff_id'] == null
                           ? 'Whole day'
@@ -656,6 +855,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
                                   : (n(h['variance']) < 0 ? Brand.red : Brand.amber)))),
                       // same figure as "Card total to match against the machine" (tips are on the card too)
                       DataCell(Text(money(n(h['card_sales']) + n(h['card_tips']) - n(h['card_refunds'])))),
+                      DataCell(Text(h['card_machine_total'] == null ? '-' : money(n(h['card_machine_total'])))),
+                      DataCell(Text('${1 + (int.tryParse('${h['recounts'] ?? 0}') ?? 0)}')),
                       DataCell(Text('${h['notes'] ?? ''}')),
                     ]),
                 ]),
@@ -677,3 +878,16 @@ String _closedAt(dynamic v) {
 
 /// "-R12.00", but plain "R0.00" when there is nothing to take off.
 String _minus(num v) => v == 0 ? money(0) : '-${money(v)}';
+
+class _Head extends StatelessWidget {
+  const _Head(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(text, style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
+        ),
+      );
+}
