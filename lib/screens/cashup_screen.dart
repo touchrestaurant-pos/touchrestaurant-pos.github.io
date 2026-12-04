@@ -30,6 +30,13 @@ class _CashUpScreenState extends State<CashUpScreen> {
   String? _staff; // null = the whole day, every till
   Map<String, dynamic>? _sum;
   List<Map<String, dynamic>> _history = [];
+  // Past cash-ups shown for a date range (default: the last 14 days).
+  DateTime _histFrom = DateTime.now().subtract(const Duration(days: 13));
+  DateTime _histTo = DateTime.now();
+  String _histPreset = '14';
+  bool _histLoading = false;
+  bool _histCapped = false;
+  static const _histMax = 500;
   String? _error;
   bool _loading = false;
   bool _saving = false;
@@ -112,17 +119,14 @@ class _CashUpScreenState extends State<CashUpScreen> {
       final res = await AppDb.rpc('cash_up_summary', params: {'p_date': _d(_day), 'p_staff': _staff});
       _sum = Map<String, dynamic>.from(res as Map);
       try {
-        dynamic hist;
-        try {
-          hist = await AppDb.from('cash_ups').select(_historyCols).order('business_date', ascending: false).limit(30);
-        } catch (_) {
-          // a database from before the notes-and-coins update
-          hist = await AppDb.from('cash_ups').select().order('business_date', ascending: false).limit(30);
-        }
-        _history = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         // The float starts as this drawer's float on this day, or else its float last time.
         if (!_floatTyped) {
-          final mine = _history.where((h) => h['staff_id'] == _staff).toList();
+          final recent = await AppDb.from('cash_ups')
+              .select('staff_id,business_date,opening_float')
+              .order('business_date', ascending: false)
+              .limit(40);
+          final rows = (recent as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          final mine = rows.where((h) => h['staff_id'] == _staff).toList();
           final same = mine.where((h) => '${h['business_date']}'.startsWith(_d(_day))).toList();
           final pick = same.isNotEmpty ? same.first : (mine.isNotEmpty ? mine.first : null);
           if (pick != null && n(pick['opening_float']) > 0) _float.text = n(pick['opening_float']).toStringAsFixed(2);
@@ -136,6 +140,85 @@ class _CashUpScreenState extends State<CashUpScreen> {
       _error = 'Could not load the cash-up. Check the database connection and press Refresh.';
     }
     if (mounted) setState(() => _loading = false);
+    await _loadHistory();
+  }
+
+  /// Past cash-ups in the chosen date range, newest first. Only the columns the table shows are
+  /// fetched, and at most [_histMax] rows.
+  Future<void> _loadHistory() async {
+    if (mounted) setState(() => _histLoading = true);
+    try {
+      dynamic hist;
+      try {
+        hist = await AppDb.from('cash_ups')
+            .select(_historyCols)
+            .gte('business_date', _d(_histFrom))
+            .lte('business_date', _d(_histTo))
+            .order('business_date', ascending: false)
+            .limit(_histMax + 1);
+      } catch (_) {
+        // a database from before the notes-and-coins update
+        hist = await AppDb.from('cash_ups')
+            .select()
+            .gte('business_date', _d(_histFrom))
+            .lte('business_date', _d(_histTo))
+            .order('business_date', ascending: false)
+            .limit(_histMax + 1);
+      }
+      final rows = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _histCapped = rows.length > _histMax;
+      _history = rows.take(_histMax).toList();
+    } catch (_) {
+      // History is optional: keep the rest of the screen.
+    }
+    if (mounted) setState(() => _histLoading = false);
+  }
+
+  void _setHistRange(String preset, DateTime from, DateTime to) {
+    setState(() {
+      _histPreset = preset;
+      _histFrom = from;
+      _histTo = to;
+    });
+    _loadHistory();
+  }
+
+  Future<void> _downloadHistory() async {
+    String q(dynamic v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
+    final lines = <String>[
+      'Date,Drawer,Opening float,Expected,Counted,Variance,Card total,Card machine,Counts,Notes',
+      for (final h in _history)
+        [
+          q('${h['business_date']}'.substring(0, 10)),
+          q(h['staff_id'] == null ? 'Whole day' : '${LocalStore.row('staff_profiles', h['staff_id'])?['full_name'] ?? 'Staff'}'),
+          n(h['opening_float']).toStringAsFixed(2),
+          n(h['expected_cash']).toStringAsFixed(2),
+          n(h['counted_cash']).toStringAsFixed(2),
+          n(h['variance']).toStringAsFixed(2),
+          (n(h['card_sales']) + n(h['card_tips']) - n(h['card_refunds'])).toStringAsFixed(2),
+          h['card_machine_total'] == null ? '' : n(h['card_machine_total']).toStringAsFixed(2),
+          '${1 + (int.tryParse('${h['recounts'] ?? 0}') ?? 0)}',
+          q(h['notes']),
+        ].join(','),
+    ];
+    await downloadBytes('Cash-ups_${_d(_histFrom)}_to_${_d(_histTo)}.csv',
+        Uint8List.fromList(utf8.encode('\uFEFF${lines.join('\n')}\n')), 'text/csv');
+  }
+
+  Future<void> _pickHistDate(bool from) async {
+    final p = await showDatePicker(
+        context: context,
+        initialDate: from ? _histFrom : _histTo,
+        firstDate: DateTime(2020),
+        lastDate: DateTime.now());
+    if (p == null) return;
+    var f = from ? p : _histFrom, t = from ? _histTo : p;
+    if (f.isAfter(t)) {
+      final x = f;
+      f = t;
+      t = x;
+    }
+    _setHistRange('custom', f, t);
   }
 
   Future<void> _save(double expected, double variance) async {
@@ -806,14 +889,78 @@ class _CashUpScreenState extends State<CashUpScreen> {
             ]),
           ),
         ),
-      if (_history.isNotEmpty)
+      if (s != null)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Recent cash-ups', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Row(children: [
+                const Expanded(
+                    child: Text('Past cash-ups', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                OutlinedButton.icon(
+                    onPressed: _history.isEmpty ? null : _downloadHistory,
+                    icon: const Icon(Icons.download, size: 18),
+                    label: const Text('Download')),
+              ]),
+              const SizedBox(height: 8),
+              Builder(builder: (_) {
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                Widget chip(String key, String label, DateTime f, DateTime t) => ChoiceChip(
+                      label: Text(label),
+                      selected: _histPreset == key,
+                      onSelected: (_) => _setHistRange(key, f, t),
+                    );
+                return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  chip('7', 'Last 7 days', today.subtract(const Duration(days: 6)), today),
+                  chip('14', 'Last 14 days', today.subtract(const Duration(days: 13)), today),
+                  chip('month', 'This month', DateTime(now.year, now.month, 1), today),
+                  chip('last_month', 'Last month', DateTime(now.year, now.month - 1, 1), DateTime(now.year, now.month, 0)),
+                  chip('90', 'Last 90 days', today.subtract(const Duration(days: 89)), today),
+                  OutlinedButton.icon(
+                      onPressed: () => _pickHistDate(true),
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text('From ${_d(_histFrom)}')),
+                  OutlinedButton.icon(
+                      onPressed: () => _pickHistDate(false),
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text('To ${_d(_histTo)}')),
+                ]);
+              }),
+              const SizedBox(height: 10),
+              if (_histLoading) const LinearProgressIndicator(minHeight: 2),
+              if (!_histLoading && _history.isEmpty)
+                const Padding(padding: EdgeInsets.only(top: 6), child: Text('No cash-ups in these dates.')),
+              if (_history.isNotEmpty)
+                Builder(builder: (_) {
+                  final short = _history.where((h) => n(h['variance']) < -0.005).toList();
+                  final over = _history.where((h) => n(h['variance']) > 0.005).toList();
+                  final net = _history.fold<double>(0, (t, h) => t + n(h['variance']).toDouble());
+                  final shortSum = short.fold<double>(0, (t, h) => t + n(h['variance']).toDouble());
+                  final overSum = over.fold<double>(0, (t, h) => t + n(h['variance']).toDouble());
+                  final counted = _history.fold<double>(0, (t, h) => t + n(h['counted_cash']).toDouble());
+                  Widget stat(String label, String value, {Color? color}) => Padding(
+                        padding: const EdgeInsets.only(right: 22, bottom: 6),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                          Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: color)),
+                        ]),
+                      );
+                  return Wrap(children: [
+                    stat('Cash-ups', '${_history.length}${_histCapped ? '+' : ''}'),
+                    stat('Cash counted', money(counted)),
+                    stat('Short', '${short.length} · ${money(shortSum)}', color: short.isEmpty ? null : Brand.red),
+                    stat('Over', '${over.length} · ${money(overSum)}', color: over.isEmpty ? null : Brand.amber),
+                    stat('Net variance', money(net),
+                        color: net.abs() < 0.005 ? Brand.green : (net < 0 ? Brand.red : Brand.amber)),
+                  ]);
+                }),
+              if (_histCapped)
+                Text('Showing the newest $_histMax. Choose fewer days to see the rest.',
+                    style: const TextStyle(color: Brand.amber, fontSize: 12)),
               const Text('Tap a row to open that day.', style: TextStyle(color: Brand.muted, fontSize: 12)),
               const SizedBox(height: 8),
+              if (_history.isNotEmpty)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(showCheckboxColumn: false, columns: const [

@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
 import '../auth/permissions.dart';
+import '../data/logo_store.dart';
 import '../data/app_db.dart';
 import '../data/local_store.dart';
 import '../data/repo.dart';
@@ -486,7 +487,12 @@ Future<Uint8List> receiptPdf(ReceiptData r) async {
   final url = '${c['logo_url'] ?? ''}';
   if (url.isNotEmpty) {
     try {
-      logo = url.startsWith('http') ? await networkImage(url) : pw.MemoryImage(await File(url).readAsBytes());
+      if (url.startsWith('http')) {
+        logo = await networkImage(url);
+      } else {
+        final b = LogoStore.bytesOf(url);
+        logo = b == null ? null : pw.MemoryImage(b);
+      }
     } catch (_) {
       logo = null; // print without the logo if it cannot be loaded
     }
@@ -1115,11 +1121,8 @@ class ReceiptPaper extends StatelessWidget {
             alignment: style.logoAlign < 0 ? Alignment.centerLeft : (style.logoAlign > 0 ? Alignment.centerRight : Alignment.center),
             child: Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: logo.startsWith('http')
-                ? Image.network(logo,
-                    width: style.logoSize * 1.15, height: style.logoSize * 1.15, errorBuilder: (_, __, ___) => const SizedBox())
-                : Image.file(File(logo),
-                    width: style.logoSize * 1.15, height: style.logoSize * 1.15, errorBuilder: (_, __, ___) => const SizedBox())),
+                child: logoImage(logo,
+                    width: style.logoSize * 1.15, height: style.logoSize * 1.15, fallback: const SizedBox())),
           ),
         for (final l in receiptLines(r)) draw(l),
       ]),

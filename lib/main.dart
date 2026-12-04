@@ -17,6 +17,7 @@ import 'license/license_service.dart';
 import 'platform/error_log.dart';
 import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
+import 'data/logo_store.dart';
 import 'platform/window_mode.dart';
 import 'screens/shell.dart';
 import 'widgets/touch_keyboard.dart';
@@ -71,6 +72,8 @@ Future<void> main(List<String> args) async {
   MediaStore.instance.refresh(force: true);
   SyncService.instance.addListener(() => MediaStore.instance.refresh());
 
+  // A logo saved as a file on one PC by an older version: put it in the database for every till.
+  LogoStore.moveFileLogoIntoDatabase();
   TouchKeyboard.instance.start();
   WindowMode.instance.installKeys(appNavigator);
   // Full screen on the main screen (no title bar or taskbar) unless switched off for this PC.

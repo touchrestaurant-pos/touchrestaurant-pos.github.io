@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/logo_store.dart';
 import '../data/db_profiles.dart';
 import '../data/local_store.dart';
 import '../data/repo.dart';
@@ -153,16 +154,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       String url;
       if (DbProfiles.isPostgres) {
-        // No Supabase Storage locally: save the image next to the app's
-        // own data and keep its file path instead of a hosted URL.
-        final base = Platform.environment['LOCALAPPDATA'] ??
-            Platform.environment['APPDATA'] ??
-            Directory.systemTemp.path;
-        final folder = Directory('$base${Platform.pathSeparator}RestoPOS${Platform.pathSeparator}logos');
-        await folder.create(recursive: true);
-        final path = '${folder.path}${Platform.pathSeparator}logo-${DateTime.now().millisecondsSinceEpoch}.$ext';
-        await File(path).writeAsBytes(bytes);
-        url = path;
+        // No cloud storage on a store database: keep a small copy of the logo in the database
+        // itself, so every till, the slips and the customer display show it without internet.
+        final uri = await LogoStore.dataUri(bytes);
+        if (uri == null) {
+          _say('That file is not a picture the till can read.', error: true);
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        url = uri;
       } else {
         final storage = Supabase.instance.client.storage.from('company-assets');
         final path = 'logo-${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -180,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on StorageException catch (e) {
       _say('Upload failed: ${e.message}', error: true);
     } catch (_) {
-      _say('Upload failed. Uploading a logo needs internet.', error: true);
+      _say(DbProfiles.isPostgres ? 'Saving the logo failed. Check the database connection.' : 'Upload failed. Uploading a logo needs internet.', error: true);
     }
     if (mounted) setState(() => _busy = false);
   }

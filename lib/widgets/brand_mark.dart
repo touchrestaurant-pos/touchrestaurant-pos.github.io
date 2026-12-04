@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
+import '../data/logo_store.dart';
 import '../data/repo.dart';
 import '../theme.dart';
 
@@ -43,21 +42,7 @@ class BrandMark extends StatelessWidget {
       ),
     );
     if (url.isEmpty) return fallback;
-    final image = url.startsWith('http')
-        ? Image.network(
-            url,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => fallback,
-          )
-        : Image.file(
-            File(url),
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => fallback,
-          );
+    final image = logoImage(url, width: size, height: size, fit: BoxFit.cover, fallback: fallback);
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * 0.26),
       child: image,
