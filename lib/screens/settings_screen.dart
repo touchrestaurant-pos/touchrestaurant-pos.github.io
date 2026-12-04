@@ -677,6 +677,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 16),
         const PicturesSettingsCard(),
         const SizedBox(height: 16),
+        const TillScreenCard(),
+        const SizedBox(height: 16),
         const CustomerDisplayCard(),
         const SizedBox(height: 16),
         Card(

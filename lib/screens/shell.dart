@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../platform/window_mode.dart';
+
 import '../auth/auth_service.dart';
 import '../license/license_service.dart';
 import '../theme.dart';
@@ -167,6 +169,11 @@ class _ShellState extends State<Shell> {
               if (v == 'signin_pin') showSetSignInPinDialog(context).then((_) => setState(() {}));
               if (v == 'lock') auth.lock();
               if (v == 'logout') _confirmLogout(context, auth);
+              if (v == 'fullscreen') {
+                WindowMode.instance.fullScreen
+                    ? WindowMode.instance.confirmLeave()
+                    : WindowMode.instance.set(true, target: 'current');
+              }
             },
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -181,6 +188,10 @@ class _ShellState extends State<Shell> {
                         leading: Icon(Icons.lock_outline),
                         title: Text('Lock till'),
                         subtitle: Text('Come back with your PIN'))),
+              if (WindowMode.instance.supported)
+                PopupMenuItem(
+                    value: 'fullscreen',
+                    child: Text(WindowMode.instance.fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)')),
               const PopupMenuItem(value: 'password', child: Text('Change my password')),
               PopupMenuItem(
                   value: 'signin_pin',

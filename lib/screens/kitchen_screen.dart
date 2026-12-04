@@ -397,9 +397,8 @@ class _KitchenScreenState extends State<KitchenScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Tooltip(
-            message: started ? 'Hold to send back to New' : '',
-            child: GestureDetector(
+          Builder(
+            builder: (_) => GestureDetector(
               onLongPress: started ? () => _setStatus(id, 'new') : null,
               child: Container(
                 color: head,
@@ -495,6 +494,12 @@ class _KitchenScreenState extends State<KitchenScreen> {
                           label: Text('START', style: TextStyle(fontSize: 22 * s, fontWeight: FontWeight.w900, letterSpacing: 1)),
                         ),
                 ),
+                if (started)
+                  Padding(
+                    padding: EdgeInsets.only(top: 6 * s),
+                    child: Text('Started by mistake? Hold the coloured top to send it back.',
+                        textAlign: TextAlign.center, style: TextStyle(color: _soft, fontSize: 12 * s)),
+                  ),
               ],
             ),
           ),

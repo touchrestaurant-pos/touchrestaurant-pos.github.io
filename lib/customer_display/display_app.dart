@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../platform/window_mode.dart';
 import '../widgets/wallpaper_slideshow.dart';
 
 import '../theme.dart';
@@ -12,8 +13,16 @@ import 'display_client_io.dart' if (dart.library.js_interop) 'display_client_web
 
 /// The window the customer sees: what they are buying and the total.
 /// Started by the till with `--customer-display`; it keeps no data of its own.
+final _displayNavigator = GlobalKey<NavigatorState>();
+
 void runCustomerDisplay() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Fill the customer's screen (the one that is not the main screen). With one screen only it
+  // stays a normal window. Esc asks before leaving full screen, F11 goes back.
+  WindowMode.instance.installKeys(_displayNavigator);
+  WindowMode.instance.screens().then((n) {
+    if (n > 1) WindowMode.instance.set(true, target: 'secondary');
+  });
   runApp(const _DisplayApp());
 }
 
@@ -31,6 +40,7 @@ class _DisplayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Customer display',
+        navigatorKey: _displayNavigator,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const _DisplayScreen(),

@@ -17,7 +17,9 @@ import 'license/license_service.dart';
 import 'platform/error_log.dart';
 import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
+import 'platform/window_mode.dart';
 import 'screens/shell.dart';
+import 'widgets/touch_keyboard.dart';
 import 'theme.dart';
 
 /// Global PgClient for the app — null when using Supabase.
@@ -69,6 +71,12 @@ Future<void> main(List<String> args) async {
   MediaStore.instance.refresh(force: true);
   SyncService.instance.addListener(() => MediaStore.instance.refresh());
 
+  TouchKeyboard.instance.start();
+  WindowMode.instance.installKeys(appNavigator);
+  // Full screen on the main screen (no title bar or taskbar) unless switched off for this PC.
+  if (LocalStore.getMeta('start_full_screen') != false) {
+    await WindowMode.instance.set(true, target: 'primary');
+  }
   runApp(const PosApp());
   CustomerDisplay.instance.startIfEnabled();
 }
@@ -112,6 +120,9 @@ Future<void> _initPostgres() async {
   );
 }
 
+/// The app's navigator, so Esc / F11 (full screen) can tell whether a dialog is open.
+final appNavigator = GlobalKey<NavigatorState>();
+
 class PosApp extends StatelessWidget {
   const PosApp({super.key});
 
@@ -119,7 +130,9 @@ class PosApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'RestoPOS',
+      navigatorKey: appNavigator,
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => TouchKeyboardHost(child: child ?? const SizedBox.shrink()),
       theme: buildTheme(),
       home: ListenableBuilder(
         listenable: LicenseService.instance,
