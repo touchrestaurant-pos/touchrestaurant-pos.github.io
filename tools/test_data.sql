@@ -205,7 +205,7 @@ begin
           insert into public.account_transactions(account_id, kind, amount, method, reference, note, receipt_no, business_date, created_by, created_at)
           values (v_acct, 'payment', -round(v_bal * (case when random() < 0.6 then 1 else 0.5 end), 2), 'eft',
                   'EFT' || lpad(floor(random() * 1000000)::text, 6, '0'), 'Test data', nextval('public.account_receipt_seq'), d,
-                  v_admin, (d::timestamp + interval '10 hours') at time zone tz);
+                  v_admin, (d::timestamp + interval '23 hours 30 minutes') at time zone tz);
         end if;
       end loop;
     end if;
@@ -320,7 +320,7 @@ begin
       (v_week + 14, 'Insurance', 'Business insurance (Test data)', 1180::numeric, 0, 'bank'),
       (v_week + 20, 'Marketing', 'Facebook adverts (Test data)', 750::numeric, 1, 'card'),
       (v_week + 24, 'Bank charges', 'Card machine and bank fees (Test data)', 640 + round((random() * 200)::numeric, 2), 1, 'bank'),
-      (v_week + 25, 'Wages', 'Staff wages (Test data)', 38000::numeric, 0, 'bank')
+      (v_week + 25, 'Wages', 'Staff wages (Test data)', 22000::numeric, 0, 'bank')
     ) e(day, cat, descr, amt, vatable, src)
     where greatest(e.day, current_date - v_days) between current_date - v_days and current_date - 1;
   end loop;
