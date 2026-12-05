@@ -13,6 +13,7 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
+import '../app_version.dart';
 import '../theme.dart';
 import 'settings_customer_display.dart';
 import 'settings_pictures.dart';
@@ -687,6 +688,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 4),
             const Text('Company details, receipts, this till, optional modules and backups.',
                 style: TextStyle(color: Brand.muted)),
+            const SizedBox(height: 2),
+            const SelectableText('RestoPOS version $appVersion · built $appBuildDate',
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
             if (_message != null) ...[
               const SizedBox(height: 8),
               Text(_message!,
