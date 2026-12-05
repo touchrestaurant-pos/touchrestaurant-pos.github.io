@@ -401,6 +401,7 @@ class LocalSchema {
       drop trigger if exists trg_loyalty_refund on public.refunds;;
       create trigger trg_loyalty_refund after insert on public.refunds
         for each row execute function public.loyalty_on_refund();;
+      drop function if exists public.loyalty_below_zero();;
       create or replace function public.loyalty_below_zero()
       returns table (phone text, customer_name text, stamps integer, last_at timestamptz)
       language plpgsql stable security definer set search_path = '' as $$

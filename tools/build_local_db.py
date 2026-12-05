@@ -26,6 +26,19 @@ for fname in files:
         sql = f.read()
     parts.append(f'\n-- ===== MIGRATION: {fname} =====\n{sql}')
 
+# 2b. A database made from this file already has these updates: record them, so the app does
+#     not run them again on its first start (lib/data/local_schema.dart, table app_schema_steps).
+with open(os.path.join(ROOT, 'lib', 'data', 'local_schema.dart'), encoding='utf-8') as f:
+    steps = re.findall(r"\n    '([0-9a-z_]+)':\s*r?'''", f.read())
+included = {os.path.splitext(f)[0] for f in files}
+done = [s for s in steps if s in included]
+if done:
+    parts.append('\n-- ===== APP UPDATE STEPS ALREADY INCLUDED =====\n'
+                 'create table if not exists public.app_schema_steps (step text primary key, '
+                 'applied_at timestamptz not null default now());\n'
+                 'insert into public.app_schema_steps (step) values '
+                 + ', '.join(f"('{s}')" for s in done) + ' on conflict do nothing;\n')
+
 # 3. Disable RLS
 with open(os.path.join(HERE, 'local_disable_rls.sql'), encoding='utf-8') as f:
     parts.append(f'\n-- ===== DISABLE RLS =====\n{f.read()}')

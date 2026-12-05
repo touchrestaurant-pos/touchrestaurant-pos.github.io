@@ -4574,6 +4574,7 @@ create trigger trg_loyalty_refund after insert on public.refunds
 
 -- Cards below zero: two tills without a connection both let the same customer use a reward.
 -- The card simply stays below zero until enough stamps are earned again; managers see the list.
+drop function if exists public.loyalty_below_zero();
 create or replace function public.loyalty_below_zero()
 returns table (phone text, customer_name text, stamps integer, last_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
@@ -4616,6 +4617,11 @@ begin
 end $$;
 revoke all on function public.loyalty_below_zero() from public, anon;
 grant execute on function public.loyalty_below_zero() to authenticated;
+
+
+-- ===== APP UPDATE STEPS ALREADY INCLUDED =====
+create table if not exists public.app_schema_steps (step text primary key, applied_at timestamptz not null default now());
+insert into public.app_schema_steps (step) values ('037_media_and_wallpapers'), ('039_cashup_count'), ('040_cashup_keep_card_total'), ('041_optional_modules'), ('042_modules_hardening'), ('043_loyalty_refunds'), ('044_loyalty_list_json') on conflict do nothing;
 
 
 -- ===== DISABLE RLS =====

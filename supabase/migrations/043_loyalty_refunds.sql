@@ -52,6 +52,7 @@ create trigger trg_loyalty_refund after insert on public.refunds
 
 -- Cards below zero: two tills without a connection both let the same customer use a reward.
 -- The card simply stays below zero until enough stamps are earned again; managers see the list.
+drop function if exists public.loyalty_below_zero();
 create or replace function public.loyalty_below_zero()
 returns table (phone text, customer_name text, stamps integer, last_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
