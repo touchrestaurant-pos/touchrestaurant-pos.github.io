@@ -248,7 +248,7 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
         Expanded(
           child: Text(
             enough
-                ? 'Reward ready ($s stamp${s == 1 ? '' : 's'})'
+                ? 'Reward ready'
                 : s == 0
                 ? 'New loyalty card ($need stamp${need == 1 ? '' : 's'} for ${Loyalty.rewardName})'
                 : '$s of $need stamp${need == 1 ? '' : 's'}${_live ? '' : ' (last known)'}',
