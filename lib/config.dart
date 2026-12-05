@@ -1,3 +1,5 @@
+import 'app_version.dart' as v;
+
 /// Supabase connection details.
 ///
 /// The URL and publishable key are safe to ship inside the app: what each
@@ -23,6 +25,6 @@ class AppConfig {
     defaultValue: 'sb_publishable_OAld3pVVrbDnWVWMJRXJtg_5y8oAUO6',
   );
 
-  /// Shown under Settings. Raise it with every release.
-  static const appVersion = '1.3.0';
+  /// The release version (one place for it: lib/app_version.dart).
+  static const appVersion = v.appVersion;
 }
