@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+
+import '../modules/modules.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -178,6 +180,14 @@ class SyncService extends ChangeNotifier {
       for (final t in pullTables) {
         if (full || _busyTables.contains(t)) await _pull(t);
       }
+      // Staff hours module: open shifts and the last few days, so staff can clock out on any till.
+      if (Modules.on(Modules.staffHours)) {
+        try {
+          await _pull('staff_shifts');
+        } catch (_) {
+          // a database without the modules update yet: never let this stop the rest of the sync
+        }
+      }
       if (full) _lastFull = DateTime.now();
       if (!DbProfiles.isPostgres) _subscribe();
       lastSync = DateTime.now();
@@ -221,7 +231,10 @@ class SyncService extends ChangeNotifier {
 
   Future<void> _pullSupabase(String table) async {
     List<dynamic> data;
-    if (table == 'orders') {
+    if (table == 'staff_shifts') {
+      final since = DateTime.now().subtract(const Duration(days: 3)).toUtc().toIso8601String();
+      data = await _db.from('staff_shifts').select().or('clock_out.is.null,clock_in.gte.$since');
+    } else if (table == 'orders') {
       final since = DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String();
       data = await _db.from('orders').select().gte('created_at', since).order('created_at');
     } else if (table == 'order_items' || table == 'payments') {
@@ -241,7 +254,10 @@ class SyncService extends ChangeNotifier {
 
   Future<void> _pullPostgres(String table) async {
     List<Map<String, dynamic>> data;
-    if (table == 'orders') {
+    if (table == 'staff_shifts') {
+      data = await _pgBackend!.selectWhere(
+          'staff_shifts', "clock_out IS NULL OR clock_in >= now() - interval '3 days'");
+    } else if (table == 'orders') {
       data = await _pgBackend!.selectOrders(2);
     } else if (table == 'order_items' || table == 'payments') {
       final ids = LocalStore.rows('orders').map((o) => '${o['id']}').toList();

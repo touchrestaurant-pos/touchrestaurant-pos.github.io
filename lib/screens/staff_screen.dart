@@ -11,6 +11,8 @@ import '../data/local_store.dart';
 import '../data/sync_service.dart';
 import '../auth/permissions.dart';
 import '../theme.dart';
+import '../modules/modules.dart';
+import '../modules/staff_hours.dart';
 
 const roleLabels = {
   'cashier': 'Cashier',
@@ -166,6 +168,35 @@ class StaffScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!Modules.on(Modules.staffHours)) return _people(context);
+    // Staff hours module: a second tab for hours and wages.
+    return DefaultTabController(
+      length: 2,
+      child: Column(children: [
+        const Material(
+          color: Colors.white,
+          child: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: Brand.navy,
+            indicatorColor: Brand.gold,
+            tabs: [
+              Tab(icon: Icon(Icons.badge_outlined), text: 'Staff and logins'),
+              Tab(icon: Icon(Icons.punch_clock_outlined), text: 'Hours and wages'),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(children: [
+            Builder(builder: _people),
+            const StaffHoursView(),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _people(BuildContext context) {
     final me = (AuthService.instance.profile?['id'] ?? '') as String;
     return ListenableBuilder(
       listenable: Listenable.merge([SyncService.instance, _pinTick]),

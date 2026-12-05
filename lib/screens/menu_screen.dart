@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../modules/modules_tab.dart' show isPieceUnit;
+import '../modules/modules.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
 import '../widgets/media_editor.dart';
@@ -397,6 +399,7 @@ class _MenuScreenState extends State<MenuScreen> {
     final price = TextEditingController(text: p == null ? '' : '${n(p['price'])}');
     String? cat = p?['category_id'] as String? ?? (_cat != 'all' ? _cat : cats.first['id'] as String);
     bool active = p?['active'] != false;
+    bool kitchen = p?['send_to_kitchen'] != false;
     String vatType = '${p?['vat_type'] ?? 'standard'}';
     final media = MediaDraft('products', p?['id'] as String?);
     final ok = await showDialog<bool>(
@@ -452,6 +455,13 @@ class _MenuScreenState extends State<MenuScreen> {
                     subtitle: const Text('Switch off for items that are not sold right now'),
                     value: active,
                     onChanged: (v) => set(() => active = v)),
+                if (Modules.on(Modules.kitchenItems))
+                  SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Goes to the kitchen'),
+                      subtitle: const Text('Switch off for items such as drinks that are handed over at the till'),
+                      value: kitchen,
+                      onChanged: (v) => set(() => kitchen = v)),
                 MediaEditor(
                     draft: media,
                     pictureHint: 'Shown on the till button when "Show pictures on the till" is on in Settings.'),
@@ -474,6 +484,7 @@ class _MenuScreenState extends State<MenuScreen> {
       'price': double.parse(price.text.replaceAll(',', '.')),
       'active': active,
       'vat_type': vatType,
+      if (Modules.on(Modules.kitchenItems)) 'send_to_kitchen': kitchen,
     };
     await _online(context, () async {
       if (p == null) {
@@ -575,6 +586,13 @@ class _RecipeDialogState extends State<_RecipeDialog> {
       if (r.q <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text('Enter a quantity above zero for ${_stockItem(r.itemId)?['name']}.')));
+        return;
+      }
+      // Whole units module: pieces are used whole, so stock never drifts into fractions.
+      if (Modules.on(Modules.wholeUnits) && isPieceUnit(_stockItem(r.itemId)?['unit']) &&
+          (r.q != r.q.roundToDouble() || r.w > 0)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${_stockItem(r.itemId)?['name']} is counted in whole pieces: use a whole number and no waste %.')));
         return;
       }
     }

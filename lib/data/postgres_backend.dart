@@ -53,6 +53,11 @@ class PostgresBackend implements SyncBackend {
     return _trimDates(table, await _pg.query('SELECT * FROM public."$table"'));
   }
 
+  /// Rows matching a fixed condition written in this app (never user text).
+  Future<List<Map<String, dynamic>>> selectWhere(String table, String condition) async {
+    return _trimDates(table, await _pg.query('SELECT * FROM public."$table" WHERE $condition'));
+  }
+
   final Map<String, List<String>> _dateCols = {};
 
   /// `date` columns arrive as timestamps; give them back as plain yyyy-mm-dd like the cloud does.

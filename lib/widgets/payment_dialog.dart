@@ -8,6 +8,7 @@ import '../data/accounts_repo.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
+import '../modules/modules.dart';
 import 'account_picker.dart';
 
 /// Payment window: cash, card or both on one screen, with an optional tip.
@@ -77,6 +78,43 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   final _tip = TextEditingController();
   bool _showTip = false;
 
+  // Card machine module: details from the card machine slip, saved with the card payment.
+  final _slip = TextEditingController();
+  final _last4 = TextEditingController();
+  String? _brand;
+  bool get _cardModule => Modules.on(Modules.cardMachine);
+  bool get _slipRequired => Modules.value<bool>('card_slip_required', true);
+  bool get _askBrand => Modules.value<bool>('card_brand_ask', false);
+  String get _machine {
+    final v = Modules.value<String>('card_machine_name', '').trim();
+    return v.isEmpty ? 'card machine' : v;
+  }
+
+  /// What is missing from the card details, or null when they are complete (or not needed).
+  String? get _cardDetailsMissing {
+    if (!_cardModule || _num(_card) <= 0) return null;
+    if (_slipRequired && _slip.text.trim().isEmpty) return 'Enter the slip number from the $_machine slip.';
+    final l4 = _last4.text.trim();
+    if (l4.isNotEmpty && !RegExp(r'^[0-9]{4}$').hasMatch(l4)) return 'The last digits must be exactly 4 numbers.';
+    return null;
+  }
+
+  List<Map<String, dynamic>> _withCardDetails(List<Map<String, dynamic>> pays) {
+    if (!_cardModule) return pays;
+    return [
+      for (final p in pays)
+        if (p['method'] == 'card_manual')
+          {
+            ...p,
+            if (_slip.text.trim().isNotEmpty) 'slip_no': _slip.text.trim(),
+            if (_askBrand && _brand != null) 'card_brand': _brand,
+            if (_askBrand && RegExp(r'^[0-9]{4}$').hasMatch(_last4.text.trim())) 'card_last4': _last4.text.trim(),
+          }
+        else
+          p,
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +135,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     _eft.dispose();
     _eftRef.dispose();
     _tip.dispose();
+    _slip.dispose();
+    _last4.dispose();
     super.dispose();
   }
 
@@ -157,7 +197,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           autofocus: focus,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(() {}),
-          onTap: () => c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length),
+          onTap: () {
+            // Card machine module: an empty card box fills with what is still owed.
+            if (_cardModule && identical(c, _card) && c.text.trim().isEmpty && cashOnCard > 0.005 && _num(_cash) <= widget.due) {
+              _setCard(cashOnCard);
+            }
+            c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+          },
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           decoration: InputDecoration(labelText: label, prefixText: 'R ', hintText: '0.00', isDense: true),
         );
@@ -241,12 +287,58 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                         : 'Full amount on card'),
                   ),
                 ),
-                if (_num(_card) > 0 && _tipValue > 0)
+                if (_num(_card) > 0 && _tipValue > 0 && !_cardModule)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text('Charge ${money(_num(_card) + _tipValue)} on the card machine (includes the tip).',
                         style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.navy)),
                   ),
+                if (_cardModule && _num(_card) > 0) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(12)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Charge ${money(round2(_num(_card) + _tipValue))} on the $_machine'
+                          '${_tipValue > 0 ? ' (includes the ${money(_tipValue)} tip)' : ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Brand.navy)),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _slip,
+                        onChanged: (_) => setState(() {}),
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                            labelText: 'Slip number${_slipRequired ? ' (required)' : ''}',
+                            helperText: 'From the approved slip: receipt, invoice or transaction number',
+                            isDense: true),
+                      ),
+                      if (_askBrand) ...[
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final b in const ['Visa', 'Mastercard', 'Amex', 'Other'])
+                            ChoiceChip(
+                              label: Text(b),
+                              selected: _brand == b,
+                              onSelected: (on) => setState(() => _brand = on ? b : null),
+                            ),
+                        ]),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _last4,
+                          onChanged: (_) => setState(() {}),
+                          keyboardType: TextInputType.number,
+                          maxLength: 4,
+                          decoration: const InputDecoration(labelText: 'Last 4 digits of the card', isDense: true, counterText: ''),
+                        ),
+                      ],
+                      if (_cardDetailsMissing != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(_cardDetailsMissing!, style: const TextStyle(color: Brand.red, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                    ]),
+                  ),
+                ],
               ],
               if (_eftOffline)
                 const Padding(
@@ -343,7 +435,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
-          onPressed: r.error != null || r.payments.isEmpty ? null : () => Navigator.pop(context, r.payments),
+          onPressed: r.error != null || r.payments.isEmpty || _cardDetailsMissing != null
+              ? null
+              : () => Navigator.pop(context, _withCardDetails(r.payments)),
           child: Text(part ? 'Take this, then pay ${money(r.remaining)}' : 'Record payment'),
         ),
       ],

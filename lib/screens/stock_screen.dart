@@ -8,6 +8,8 @@ import '../data/supplier_ledger.dart';
 import '../data/sync_service.dart';
 import '../receipt/ledger.dart';
 import '../theme.dart';
+import '../modules/modules.dart';
+import '../modules/modules_tab.dart' show isPieceUnit;
 import '../auth/auth_service.dart';
 import 'purchase_orders.dart';
 import 'stock_item_view.dart';
@@ -495,6 +497,11 @@ class _LevelsTabState extends State<_LevelsTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final entered = double.tryParse(qtyC.text.replaceAll(',', '.'));
+        // Whole units module: pieces are counted and wasted in whole numbers.
+        final fraction = entered != null &&
+            entered != entered.roundToDouble() &&
+            Modules.on(Modules.wholeUnits) &&
+            isPieceUnit(item['unit']);
         String preview = '';
         if (entered != null) {
           final on = n(item['qty_on_hand']).toDouble();
@@ -542,12 +549,15 @@ class _LevelsTabState extends State<_LevelsTab> {
               ),
               const SizedBox(height: 8),
               Text(preview, style: const TextStyle(color: Brand.muted)),
+              if (fraction)
+                Text('$unit is counted in whole pieces: enter a whole number.',
+                    style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
             ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(
-              onPressed: entered == null || noteC.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true),
+              onPressed: entered == null || fraction || noteC.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true),
               child: const Text('Save'),
             ),
           ],

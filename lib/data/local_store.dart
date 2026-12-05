@@ -128,6 +128,11 @@ class LocalStore {
     }
   }
 
+  /// A new row that is only sent to the database, not kept in this device's copy of the table
+  /// (for tables that only ever grow, such as loyalty stamps).
+  static Future<void> sendOnly(String table, Map<String, dynamic> row) =>
+      _put({'table': table, 'op': 'insert', 'row': row, 'attempts': 0});
+
   static Future<void> delete(String table, dynamic id) async {
     final list = rows(table)..removeWhere((r) => r['id'] == id);
     await _cache.put(table, list);

@@ -19,6 +19,7 @@ import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
 import 'data/logo_store.dart';
 import 'platform/window_mode.dart';
+import 'platform/auto_backup.dart';
 import 'screens/shell.dart';
 import 'widgets/touch_keyboard.dart';
 import 'theme.dart';
@@ -75,6 +76,8 @@ Future<void> main(List<String> args) async {
   // A logo saved as a file on one PC by an older version: put it in the database for every till.
   LogoStore.moveFileLogoIntoDatabase();
   TouchKeyboard.instance.start();
+  // Backups module: the nightly copy of the store database (only on the PC it is set up on).
+  AutoBackup.instance.start();
   WindowMode.instance.installKeys(appNavigator);
   // Full screen on the main screen (no title bar or taskbar) unless switched off for this PC.
   if (LocalStore.getMeta('start_full_screen') != false) {

@@ -11,6 +11,8 @@ import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../modules/modules.dart';
+import '../modules/loyalty.dart';
 import '../auth/auth_service.dart';
 import '../auth/permissions.dart';
 import '../data/logo_store.dart';
@@ -301,6 +303,10 @@ List<RLine> _paymentLines(ReceiptData r) {
   for (final p in pays) {
     out.add(RLine.row(split ? '  ${_method(p['method'])}' : 'Paid by ${_method(p['method'])}', money(n(p['amount'])), size: 8));
   }
+  for (final p in pays.where((p) => p['method'] == 'card_manual' && '${p['slip_no'] ?? ''}'.trim().isNotEmpty)) {
+    out.add(RLine.note('Card slip: ${p['slip_no']}'
+        '${p['card_brand'] != null ? ' · ${p['card_brand']}' : ''}${p['card_last4'] != null ? ' ****${p['card_last4']}' : ''}'));
+  }
   for (final p in pays.where((p) => p['method'] == 'eft' && '${p['reference'] ?? ''}'.trim().isNotEmpty)) {
     out.add(RLine.note('EFT ref: ${p['reference']}'));
   }
@@ -442,6 +448,14 @@ List<RLine> receiptLines(ReceiptData r) {
       RLine.row('Refunded', money(r.refunded), bold: true, size: 8),
       if (r.creditNotes.isNotEmpty)
         RLine.row('  Credit note', r.creditNotes.map((c) => 'CN-${'$c'.padLeft(6, '0')}').join(', '), size: 8),
+    ],
+    if (Loyalty.enabled && r.paid && !r.cancelled && Loyalty.cached('${r.order['customer_phone'] ?? ''}') != null &&
+        Loyalty.valid('${r.order['customer_phone'] ?? ''}')) ...[
+      const RLine.gap(),
+      RLine.center(
+          'Loyalty stamps: ${Loyalty.cached('${r.order['customer_phone']}')!.clamp(0, 9999)} of ${Loyalty.needed}'
+          ' (${Loyalty.rewardName})',
+          size: 8),
     ],
     if (footer.isNotEmpty) ...[const RLine.gap(), ...footerLines(footer)],
   ];
@@ -648,6 +662,7 @@ Future<Uint8List> kitchenTicketPdf(String orderId, {Set<dynamic>? onlyItemIds, b
   final o = LocalStore.row('orders', orderId) ?? const {};
   final items = LocalStore.rows('order_items')
       .where((i) => i['order_id'] == orderId && i['voided'] != true && (onlyItemIds == null || onlyItemIds.contains(i['id'])))
+      .where(Modules.forKitchen)
       .toList()
     ..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
   const types = {'eat_in': 'EAT IN', 'take_away': 'TAKE AWAY', 'delivery': 'DELIVERY'};
@@ -705,6 +720,11 @@ Future<void> reprintKitchenTicket(String orderId) async {
 }
 
 Future<void> _printKitchen(String orderId, {Set<dynamic>? onlyItemIds, bool reprint = false}) async {
+  // Kitchen module: nothing to print when none of the items go to the kitchen.
+  final forKitchen = LocalStore.rows('order_items').where((i) =>
+      i['order_id'] == orderId && i['voided'] != true && (onlyItemIds == null || onlyItemIds.contains(i['id'])) &&
+      Modules.forKitchen(i));
+  if (forKitchen.isEmpty) return;
   try {
     final url = LocalStore.getMeta('kitchen_printer_url') as String? ?? LocalStore.getMeta('printer_url') as String?;
     if (!kIsWeb && url != null) {
@@ -1052,6 +1072,28 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
               onPressed: () => _email(r),
               icon: const Icon(Icons.email_outlined, size: 18),
               label: const Text('Email')),
+          if (Loyalty.whatsapp) ...[
+            OutlinedButton.icon(
+                onPressed: () async {
+                  final m = await Loyalty.askAndSend(context,
+                      phone: '${r.order['customer_phone'] ?? ''}',
+                      text: 'Your receipt from ${r.companyName} (#${r.ref})\n\n${receiptText(r)}\nThank you for your order.');
+                  if (m != null) _say(m);
+                },
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: const Text('WhatsApp')),
+            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+              OutlinedButton.icon(
+                  onPressed: () async {
+                    final m = await Loyalty.askAndSend(context,
+                        sms: true,
+                        phone: '${r.order['customer_phone'] ?? ''}',
+                        text: 'Receipt ${r.companyName} #${r.ref}: ${money(r.total)}. Thank you!');
+                    if (m != null) _say(m);
+                  },
+                  icon: const Icon(Icons.sms_outlined, size: 18),
+                  label: const Text('SMS')),
+          ],
           if (_canRefund && r.paidAmount > 0)
             TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: Brand.red),

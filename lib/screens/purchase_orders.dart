@@ -13,6 +13,7 @@ import '../receipt/download_file.dart';
 import '../theme.dart';
 import 'stock_screen.dart';
 import '../data/app_db.dart';
+import '../modules/modules.dart';
 
 
 String _q(dynamic v) {
@@ -223,6 +224,60 @@ class _PoEditorState extends State<_PoEditor> {
 
   Map<String, dynamic>? _item(String id) => LocalStore.row('stock_items', id);
   double get _total => _lines.fold<double>(0.0, (s, l) => s + l.q * l.c);
+
+  /// Purchase order suggestions module: for each of this supplier's items, what was used in the
+  /// last few days plus the minimum level, less what is on hand (rounded up to whole packs).
+  Future<void> _suggest() async {
+    final sup = _supplier;
+    if (sup == null) return;
+    final items = LocalStore.rows('stock_items').where((i) => i['active'] != false && i['supplier_id'] == sup).toList();
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No stock items are linked to this supplier.')));
+      return;
+    }
+    final days = Modules.value<int>('po_days', 7);
+    setState(() => _busy = true);
+    final used = <String, double>{};
+    try {
+      final rows = await AppDb.from('stock_movements')
+          .select('stock_item_id,qty_change')
+          .eq('reason', 'sale')
+          .gte('created_at', DateTime.now().subtract(Duration(days: days)).toUtc().toIso8601String())
+          .inFilter('stock_item_id', items.map((i) => i['id']).toList());
+      for (final r in rows as List) {
+        final id = '${r['stock_item_id']}';
+        used[id] = (used[id] ?? 0) - n(r['qty_change']).toDouble();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Suggestions need the database connection. Try again when the till is connected.')));
+      }
+      return;
+    }
+    var added = 0;
+    for (final i in items) {
+      final id = i['id'] as String;
+      var need = (used[id] ?? 0) + n(i['min_level']).toDouble() - n(i['qty_on_hand']).toDouble();
+      if (need <= 0) continue;
+      final pack = n(i['purchase_factor']).toDouble();
+      need = pack > 1 ? (need / pack).ceil() * pack : need.ceilToDouble();
+      final existing = _lines.where((l) => l.itemId == id).toList();
+      if (existing.isNotEmpty) {
+        existing.first.qty.text = _q(need);
+      } else {
+        _lines.add(_PoLine(id, qty: _q(need), cost: '${n(i['avg_cost'])}'));
+      }
+      added++;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(added == 0
+            ? 'Nothing needed: everything from this supplier covers $days days of sales plus its minimum.'
+            : '$added item${added == 1 ? '' : 's'} filled in: $days days of sales plus the minimum, less what is on hand. Check the quantities.')));
+  }
   Map<String, dynamic>? get _sup => LocalStore.row('suppliers', _supplier);
 
   Future<void> _addLine() async {
@@ -479,6 +534,13 @@ class _PoEditorState extends State<_PoEditor> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Expanded(child: Text('Items', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                if (!_locked && Modules.on(Modules.poSuggestions) && _supplier != null) ...[
+                  FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _suggest,
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: const Text('Suggest quantities')),
+                  const SizedBox(width: 8),
+                ],
                 if (!_locked) OutlinedButton.icon(onPressed: _addLine, icon: const Icon(Icons.add), label: const Text('Add item')),
               ]),
               if (_lines.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No items yet.')),

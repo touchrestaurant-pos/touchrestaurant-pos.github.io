@@ -5,6 +5,8 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
+import '../modules/modules.dart';
+import '../modules/modules_tab.dart' show isPieceUnit;
 import '../data/app_db.dart';
 import '../data/db_error.dart';
 
@@ -171,7 +173,20 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
     }
   }
 
+  /// Whole units module: a count with a fraction for an item counted in pieces.
+  bool _badPieces(Map<String, dynamic> l) {
+    if (!Modules.on(Modules.wholeUnits)) return false;
+    final c = _counted(l);
+    return c != null && c != c.roundToDouble() && isPieceUnit(_item(l['stock_item_id'])?['unit']);
+  }
+
   Future<void> _post() async {
+    final bad = _lines.where(_badPieces).toList();
+    if (bad.isNotEmpty) {
+      _say('Count whole pieces: ${bad.map((l) => _item(l['stock_item_id'])?['name'] ?? '').take(3).join(', ')} '
+          '${bad.length > 3 ? 'and ${bad.length - 3} more ' : ''}have a fraction.');
+      return;
+    }
     final counted = _lines.where((l) => _counted(l) != null).length;
     final go = await showDialog<bool>(
       context: context,
@@ -297,7 +312,11 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
                                       controller: _ctrl['${l['stock_item_id']}'],
                                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                       onChanged: (_) => setState(() {}),
-                                      decoration: InputDecoration(isDense: true, hintText: 'Count', suffixText: '${it?['unit'] ?? ''}'),
+                                      decoration: InputDecoration(
+                                          isDense: true,
+                                          hintText: 'Count',
+                                          suffixText: '${it?['unit'] ?? ''}',
+                                          errorText: _badPieces(l) ? 'Whole pieces' : null),
                                     ),
                                   ),
                           ),

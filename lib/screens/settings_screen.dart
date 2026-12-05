@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../modules/backup_settings.dart';
+import '../modules/modules_tab.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/logo_store.dart';
@@ -628,60 +631,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text('Company settings',
-                  style: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
-              onPressed: _save,
-              child: const Text('Save changes'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        const Text('Shown on the sign-in screen, the till, the kitchen screen and receipts.',
-            style: TextStyle(color: Brand.muted)),
-        if (_message != null) ...[
-          const SizedBox(height: 12),
-          Text(_message!,
-              style: TextStyle(
-                  color: _messageIsError ? Brand.red : Brand.green,
-                  fontWeight: FontWeight.w600)),
-        ],
-        const SizedBox(height: 16),
-        LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth >= 980) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: details),
-                const SizedBox(width: 16),
-                SizedBox(
-                  width: 400,
-                  child: Column(children: [payments]),
-                ),
-              ],
-            );
-          }
-          return Column(children: [details, const SizedBox(height: 16), payments]);
-        }),
-        const SizedBox(height: 16),
-        _designer(),
-        const SizedBox(height: 16),
-        const PicturesSettingsCard(),
-        const SizedBox(height: 16),
-        const TillScreenCard(),
-        const SizedBox(height: 16),
-        const CustomerDisplayCard(),
-        const SizedBox(height: 16),
-        Card(
+    final tillCard = Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -711,10 +661,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
           ),
+        );
+
+    Widget page(List<Widget> kids) => ListView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 24), children: kids);
+
+    return DefaultTabController(
+      length: 5,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Settings',
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
+                  onPressed: _save,
+                  child: const Text('Save changes'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text('Company details, receipts, this till, optional modules and backups.',
+                style: TextStyle(color: Brand.muted)),
+            if (_message != null) ...[
+              const SizedBox(height: 8),
+              Text(_message!,
+                  style: TextStyle(color: _messageIsError ? Brand.red : Brand.green, fontWeight: FontWeight.w600)),
+            ],
+          ]),
         ),
-        const SizedBox(height: 16),
-        const AdminTools(),
-      ],
+        const TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          tabs: [
+            Tab(icon: Icon(Icons.storefront_outlined), text: 'Company'),
+            Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Receipts'),
+            Tab(icon: Icon(Icons.point_of_sale_outlined), text: 'This till & screens'),
+            Tab(icon: Icon(Icons.extension_outlined), text: 'Modules'),
+            Tab(icon: Icon(Icons.backup_outlined), text: 'Backups & tools'),
+          ],
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: TabBarView(children: [
+            page([
+              LayoutBuilder(builder: (context, box) {
+                if (box.maxWidth >= 980) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: details),
+                      const SizedBox(width: 16),
+                      SizedBox(width: 400, child: Column(children: [payments])),
+                    ],
+                  );
+                }
+                return Column(children: [details, const SizedBox(height: 16), payments]);
+              }),
+              const SizedBox(height: 16),
+              tillCard,
+            ]),
+            page([_designer()]),
+            page(const [
+              PicturesSettingsCard(),
+              SizedBox(height: 16),
+              TillScreenCard(),
+              SizedBox(height: 16),
+              CustomerDisplayCard(),
+            ]),
+            const ModulesTab(),
+            page(const [
+              BackupSettingsCard(),
+              SizedBox(height: 16),
+              AdminTools(),
+            ]),
+          ]),
+        ),
+      ]),
     );
   }
 }

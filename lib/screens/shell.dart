@@ -12,6 +12,8 @@ import '../widgets/pin_pad.dart';
 import '../auth/quick_pin.dart';
 import '../auth/permissions.dart';
 import '../widgets/sync_chip.dart';
+import '../modules/modules.dart';
+import '../modules/staff_hours.dart';
 import 'accounts_screen.dart';
 import 'till_screen.dart';
 import 'cashier_screen.dart';
@@ -20,6 +22,7 @@ import 'finance_screen.dart';
 import 'kitchen_screen.dart';
 import '../data/local_store.dart';
 import '../data/sync_service.dart';
+import '../data/repo.dart';
 import 'reports_screen.dart';
 import 'cashup_screen.dart';
 import 'menu_screen.dart';
@@ -58,6 +61,25 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   /// Unsent sales are saved under the person who made them, so warn before someone else signs in over them.
   Future<void> _confirmLogout(BuildContext context, AuthService auth) async {
+    // Staff hours module: offer to end the shift too.
+    final shift = StaffClock.enabled ? StaffClock.openShift(auth.currentUserId) : null;
+    if (shift != null) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Clock out as well?'),
+          content: Text('You are still clocked in (since ${StaffClock.hhmm(parseTime(shift['clock_in']))}).'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('Log out, stay on shift')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'out'), child: const Text('Clock out and log out')),
+          ],
+        ),
+      );
+      if (choice == null) return;
+      if (choice == 'out') await StaffClock.clockOut(shift);
+      if (!context.mounted) return;
+    }
     if (LocalStore.pendingCount > 0) {
       final go = await showDialog<bool>(
         context: context,
@@ -78,6 +100,21 @@ class _ShellState extends State<Shell> {
   }
 
   int _index = 0;
+
+  /// Staff hours module: who was last asked "clock in now?" on this till (asked once per sign-in).
+  static String? _clockAskedFor;
+
+  void _maybeAskClockIn() {
+    final me = AuthService.instance.currentUserId;
+    if (me == null || me == _clockAskedFor) return;
+    _clockAskedFor = me;
+    if (!StaffClock.enabled || Modules.value<bool>('clock_prompt', true) != true) return;
+    if (StaffClock.openShift(me) != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (await StaffClock.toggle(context)) setState(() {});
+    });
+  }
 
   List<_Tab> _tabsFor(String role) {
     const order = _Tab('Order', Icons.point_of_sale, _cashier, 'Till');
@@ -128,6 +165,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final auth = AuthService.instance;
+    _maybeAskClockIn();
     final tabs = _tabsFor(auth.role);
     if (_index >= tabs.length) _index = 0;
     final wide = MediaQuery.of(context).size.width >= 760;
@@ -152,6 +190,7 @@ class _ShellState extends State<Shell> {
         ),
         actions: [
           const SyncChip(),
+          if (StaffClock.enabled) const ClockChip(),
           if (wide)
             Padding(
               padding: const EdgeInsets.only(left: 8),

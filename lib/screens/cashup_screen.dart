@@ -14,6 +14,7 @@ import 'till_screen.dart' show tillCategories;
 import '../theme.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
+import '../modules/modules.dart';
 
 
 /// Supervisor end-of-day cash-up. Expected cash is worked out on the server from
@@ -77,6 +78,14 @@ class _CashUpScreenState extends State<CashUpScreen> {
   double _num(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
 
   int _qty(String k) => int.tryParse(_den[k]!.text.trim()) ?? 0;
+
+  /// Blind cash-up module: the expected amount and the difference stay hidden until this count is
+  /// saved (admins see them unless "Admins count blind too" is on).
+  bool get _blind {
+    if (!Modules.on(Modules.blindCashup) || _sum?['done'] != null) return false;
+    final role = '${LocalStore.row('staff_profiles', AuthService.instance.currentUserId)?['role'] ?? ''}';
+    return role != 'admin' || Modules.value<bool>('blind_cashup_admins', false);
+  }
 
   /// Total of the notes and coins typed in.
   double get _denomTotal => round2(_denoms.entries.fold<double>(0, (t, e) => t + _qty(e.key) * e.value));
@@ -228,8 +237,9 @@ class _CashUpScreenState extends State<CashUpScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(replacing ? 'Replace the earlier cash-up?' : 'Save this cash-up?'),
-        content: Text(
-            'Expected ${money(expected)}, counted ${money(counted)}. '
+        content: Text(_blind
+            ? 'Save the count of ${money(counted)}? After saving you will see what the drawer should hold.'
+            : 'Expected ${money(expected)}, counted ${money(counted)}. '
             '${variance == 0 ? 'The drawer balances.' : (variance > 0 ? 'Over by ${money(variance)}.' : 'Short by ${money(-variance)}.')}'
             '${replacing ? '\n\nThis count replaces the one saved earlier for this day. The earlier count stays in the audit log.' : ''}'),
         actions: [
@@ -266,11 +276,27 @@ class _CashUpScreenState extends State<CashUpScreen> {
         if (!(t.contains('does not exist') || t.contains('could not find the function') || t.contains('pgrst202'))) rethrow;
         await AppDb.rpc('save_cash_up', params: base);
       }
+      final wasBlind = _blind;
       _clearCount();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cash-up saved.')));
       }
       await _load();
+      // Blind count: now show what the drawer should have held.
+      if (wasBlind && mounted) {
+        final done = _sum?['done'] as Map?;
+        final v = n(done?['variance']).toDouble();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Count saved'),
+            content: Text('Counted ${money(n(done?['counted_cash']))}. The drawer should have held '
+                '${money(n(done?['expected_cash']))}.\n\n'
+                '${v.abs() < 0.005 ? 'The drawer balances.' : (v > 0 ? 'Over by ${money(v)}.' : 'Short by ${money(-v)}.')}'),
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ),
+        );
+      }
       // The usual next step after the whole day's count: close the day.
       if (mounted && _staff == null && _sum?['closed'] != true) await _closeDay(afterSave: true);
     } on PostgrestException catch (e) {
@@ -660,15 +686,27 @@ class _CashUpScreenState extends State<CashUpScreen> {
                     onChanged: (_) => setState(() => _floatTyped = true),
                     decoration: const InputDecoration(labelText: 'Opening float', prefixText: 'R')),
                 const SizedBox(height: 10),
-                _row('Cash sales (${s['cash_count']} payments)', money(cashSales)),
-                _row('Cash tips (pay out to staff)', money(cashTips)),
-                _row('Cash refunds', _minus(cashRefunds)),
-                if (cashOut > 0) _row('Taken out (drops, pay-outs)', '-${money(cashOut)}'),
-                if (cashIn > 0) _row('Added to the drawer', money(cashIn)),
-                if (acctCash > 0) _row('Cash received on accounts', money(acctCash)),
-                if (acctBack > 0) _row('Account credit paid back in cash', '-${money(acctBack)}'),
-                const Divider(),
-                _row('Expected in drawer', money(expected), bold: true),
+                if (_blind)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(10)),
+                    child: const Text(
+                        'Blind count: count everything in the drawer and enter it below. What the drawer should hold, '
+                        'and any difference, shows after the count is saved.',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: Brand.navy)),
+                  )
+                else ...[
+                  _row('Cash sales (${s['cash_count']} payments)', money(cashSales)),
+                  _row('Cash tips (pay out to staff)', money(cashTips)),
+                  _row('Cash refunds', _minus(cashRefunds)),
+                  if (cashOut > 0) _row('Taken out (drops, pay-outs)', '-${money(cashOut)}'),
+                  if (cashIn > 0) _row('Added to the drawer', money(cashIn)),
+                  if (acctCash > 0) _row('Cash received on accounts', money(acctCash)),
+                  if (acctBack > 0) _row('Account credit paid back in cash', '-${money(acctBack)}'),
+                  const Divider(),
+                  _row('Expected in drawer', money(expected), bold: true),
+                ],
                 const SizedBox(height: 10),
                 Row(children: [
                   const Expanded(child: Text('Cash counted', style: TextStyle(fontWeight: FontWeight.w700))),
@@ -695,7 +733,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 else
                   _notesAndCoins(),
                 const SizedBox(height: 8),
-                if (counted != null)
+                if (counted != null && !_blind)
                   Text(
                       variance == 0
                           ? 'The drawer balances.'
@@ -719,19 +757,24 @@ class _CashUpScreenState extends State<CashUpScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Card payments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                _row('Card sales', money(n(s['card_sales']))),
-                _row('Card slips to match', '${s['card_slips']}'),
-                _row('Card refunds', _minus(n(s['card_refunds']))),
-                _row('Card tips (pay out to staff)', money(n(s['card_tips']))),
-                if (acctSales > 0 || n(s?['acct_card']) > 0 || n(s?['acct_eft']) > 0) ...[
+                if (_blind)
+                  const Text('Enter the total from the card machine\'s end-of-day slip. The till\'s card total shows after the count is saved.',
+                      style: TextStyle(color: Brand.muted)),
+                if (!_blind) _row('Card sales', money(n(s['card_sales']))),
+                if (!_blind) _row('Card slips to match', '${s['card_slips']}'),
+                if (!_blind) _row('Card refunds', _minus(n(s['card_refunds']))),
+                if (!_blind) _row('Card tips (pay out to staff)', money(n(s['card_tips']))),
+                if (!_blind && (acctSales > 0 || n(s?['acct_card']) > 0 || n(s?['acct_eft']) > 0)) ...[
                   const Divider(),
                   _row('Sold on account today (not paid yet)', money(acctSales)),
                   if (n(s?['acct_card']) > 0) _row('Account payments by card', money(n(s?['acct_card']))),
                   if (n(s?['acct_eft']) > 0) _row('Account payments by EFT', money(n(s?['acct_eft']))),
                 ],
-                const Divider(),
-                _row('Card total to match against the machine',
-                    money(n(s['card_sales']) + n(s['card_tips']) - n(s['card_refunds'])), bold: true),
+                if (!_blind) ...[
+                  const Divider(),
+                  _row('Card total to match against the machine',
+                      money(n(s['card_sales']) + n(s['card_tips']) - n(s['card_refunds'])), bold: true),
+                ],
                 const SizedBox(height: 8),
                 TextField(
                     controller: _cardMachine,
@@ -741,7 +784,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                         labelText: 'Card machine settlement total (optional)',
                         helperText: 'From the end-of-day slip on the card machine. It is saved with the cash-up.',
                         prefixText: 'R')),
-                if (_cardMachine.text.trim().isNotEmpty)
+                if (_cardMachine.text.trim().isNotEmpty && !_blind)
                   Builder(builder: (_) {
                     final diff = round2(_num(_cardMachine) - (n(s['card_sales']) + n(s['card_tips']) - n(s['card_refunds'])));
                     return Padding(
@@ -858,7 +901,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
             ]),
           ),
         ),
-      if (s != null && _staff == null && ((s['by_staff'] as List?) ?? const []).isNotEmpty)
+      if (s != null && _staff == null && !_blind && ((s['by_staff'] as List?) ?? const []).isNotEmpty)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../modules/modules.dart';
+import '../modules/loyalty.dart';
 import '../auth/auth_service.dart';
 import '../auth/permissions.dart';
 import '../data/local_store.dart';
@@ -44,6 +46,7 @@ class _CashierScreenState extends State<CashierScreen> {
   double _discount = 0;
   String _discountReason = '';
   String? _discountApproval;
+  bool _rewardUsed = false; // loyalty module: the customer's reward is on this order
 
   /// When set, the cart adds items to this unpaid order instead of a new one.
   String? _editingOrderId;
@@ -256,6 +259,18 @@ class _CashierScreenState extends State<CashierScreen> {
       for (final o in _openOrders())
         if (o['order_type'] == 'eat_in' && o['table_no'] != null) '${o['table_no']}'.trim()
     };
+    // Busy tables module: how long each table has been open and what it owes.
+    final more = Modules.on(Modules.busyTables);
+    final byTable = <String, Map<String, dynamic>>{
+      for (final o in _openOrders().reversed)
+        if (o['order_type'] == 'eat_in' && o['table_no'] != null) '${o['table_no']}'.trim(): o
+    };
+    String since(Map<String, dynamic> o) {
+      final t = parseTime(o['created_at']);
+      if (t == null) return '';
+      final m = DateTime.now().difference(t).inMinutes;
+      return m < 60 ? '$m min' : '${m ~/ 60}h ${m % 60}m';
+    }
     final other = TextEditingController(text: _table.text);
     final picked = await showDialog<String>(
       context: context,
@@ -288,8 +303,11 @@ class _CashierScreenState extends State<CashierScreen> {
                                     fontSize: 22,
                                     fontWeight: FontWeight.w800,
                                     color: _table.text.trim() == '$i' && !busy.contains('$i') ? Colors.white : Brand.navy)),
-                            if (busy.contains('$i'))
+                            if (busy.contains('$i') && !more)
                               const Text('open order', style: TextStyle(fontSize: 10, color: Color(0xFF7A4B00))),
+                            if (busy.contains('$i') && more && byTable['$i'] != null)
+                              Text('${since(byTable['$i']!)} · ${money(OrderRepo.balance(byTable['$i']!['id'] as String))}',
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF7A4B00))),
                           ]),
                         ),
                       ),
@@ -318,6 +336,31 @@ class _CashierScreenState extends State<CashierScreen> {
       ),
     );
     if (picked == null) return;
+    // Busy tables module: a table that already has an open order can be added to instead.
+    final open = more && _editingOrderId == null ? byTable[picked.trim()] : null;
+    if (open != null && mounted) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Table ${picked.trim()} already has an order'),
+          content: Text('#${open['order_ref']} · open ${since(open)} · ${money(OrderRepo.balance(open['id'] as String))} to pay.\n\n'
+              'Add these items to that order, or start a separate order for the table?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, 'new'), child: const Text('Separate order')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'add'), child: const Text('Add to that order')),
+          ],
+        ),
+      );
+      if (choice == null) return;
+      if (choice == 'add') {
+        final keep = List<CartLine>.from(_cart);
+        _startAdding(open['id'] as String);
+        setState(() => _cart.addAll(keep));
+        refresh();
+        return;
+      }
+    }
     _table.text = picked;
     refresh();
   }
@@ -384,6 +427,7 @@ class _CashierScreenState extends State<CashierScreen> {
         _discount = 0;
         _discountReason = '';
         _discountApproval = null;
+        _rewardUsed = false;
         _editingOrderId = null;
       });
 
@@ -452,6 +496,7 @@ class _CashierScreenState extends State<CashierScreen> {
       _discount = (res['amount'] as num).toDouble();
       _discountReason = res['reason'] as String;
       _discountApproval = res['approval'] as String?;
+      _rewardUsed = _rewardUsed && _discountReason == Loyalty.reason;
       refresh();
     }
   }
@@ -479,18 +524,27 @@ class _CashierScreenState extends State<CashierScreen> {
       payments = taken;
     }
     final lines = List<CartLine>.from(_cart);
+    // Loyalty module: the phone number is kept for eat-in orders too, for the stamp card.
+    final keepPhone = _type != 'eat_in' || Loyalty.enabled;
+    final phone = _custPhone.text, name = _custName.text;
+    final redeem = Loyalty.enabled && _rewardUsed && _discountReason == Loyalty.reason && _discount > 0 && Loyalty.valid(phone);
     final id = await OrderRepo.create(
       lines: lines,
       type: _type,
       table: _type == 'eat_in' ? _table.text : null,
       customerName: _custName.text,
-      customerPhone: _type == 'eat_in' ? null : _custPhone.text,
+      customerPhone: keepPhone ? _custPhone.text : null,
       deliveryAddress: _type == 'delivery' ? _custAddress.text : null,
       discount: _discount,
       discountReason: _discountReason,
       discountApproval: _discountApproval,
       payments: payments,
     );
+    // Kitchen module: nothing for the kitchen (e.g. only drinks), so the order is handed over now.
+    final skipsKitchen = Modules.on(Modules.kitchenItems) && !OrderRepo.itemsFor(id).any(Modules.forKitchen);
+    if (skipsKitchen) await OrderRepo.setStatus(id, 'collected');
+    if (redeem) await Loyalty.redeemFor(id, phone, name);
+    final stamps = await Loyalty.earnFor(id);
     SyncService.instance.syncNow();
     if (!mounted) return;
     _clear();
@@ -498,13 +552,14 @@ class _CashierScreenState extends State<CashierScreen> {
     final change = payments.fold<double>(0.0, (s, p) => s + n(p['change_given']).toDouble());
     final balance = OrderRepo.balance(id);
     if (payments.isNotEmpty && balance <= 0.005) CustomerDisplay.instance.showThanks(total: t.total, change: change);
-    final msg = StringBuffer('Order #${o?['order_ref']} sent to the kitchen');
+    final msg = StringBuffer(skipsKitchen ? 'Order #${o?['order_ref']} done (nothing for the kitchen)' : 'Order #${o?['order_ref']} sent to the kitchen');
     if (payments.isEmpty) {
       msg.write(' · not paid yet');
     } else if (balance > 0.005) {
       msg.write(' · ${money(balance)} still to pay');
     }
     if (change > 0) msg.write(' · change ${money(change)}');
+    if (stamps != null) msg.write(' · loyalty stamp ${stamps.clamp(0, 9999)} of ${Loyalty.needed}');
     _toast(msg.toString(), orderId: id);
     if (balance <= 0.005 && payments.isNotEmpty) await maybeAutoPrint(id);
     maybePrintKitchenTicket(id);
@@ -1049,7 +1104,7 @@ class _CashierScreenState extends State<CashierScreen> {
                           ),
                   ),
                 ],
-                if (_type != 'eat_in') ...[
+                if (_type != 'eat_in' || (Loyalty.enabled && _editingOrderId == null)) ...[
                   const SizedBox(height: 8),
                   Row(children: [
                     Expanded(
@@ -1062,10 +1117,36 @@ class _CashierScreenState extends State<CashierScreen> {
                         child: TextField(
                             controller: _custPhone,
                             keyboardType: TextInputType.phone,
-                            onChanged: (_) => refresh(),
+                            onChanged: (_) {
+                              // A reward belongs to one phone number: changing the number takes it off.
+                              if (_rewardUsed) {
+                                _rewardUsed = false;
+                                if (_discountReason == Loyalty.reason) {
+                                  _discount = 0;
+                                  _discountReason = '';
+                                }
+                              }
+                              refresh();
+                            },
                             decoration: InputDecoration(
                                 labelText: _type == 'delivery' ? 'Phone (required)' : 'Phone', isDense: true))),
                   ]),
+                  if (Loyalty.enabled && _editingOrderId == null)
+                    LoyaltyLine(
+                      phone: _custPhone.text,
+                      rewardUsed: _rewardUsed,
+                      onUseReward: () {
+                        if (_itemsTotal <= 0) {
+                          _toast('Add the items first, then use the reward.');
+                          return;
+                        }
+                        _discount = Loyalty.reward > _itemsTotal ? _itemsTotal : Loyalty.reward;
+                        _discountReason = Loyalty.reason;
+                        _discountApproval = null;
+                        _rewardUsed = true;
+                        refresh();
+                      },
+                    ),
                 ],
                 if (_type == 'delivery') ...[
                   const SizedBox(height: 8),
@@ -1823,8 +1904,10 @@ class _OpenOrdersDialogState extends State<_OpenOrdersDialog> {
     setState(() {});
     if (OrderRepo.balance(id) <= 0.005) {
       maybeAutoPrint(id);
+      final stamps = await Loyalty.earnFor(id);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Order #${o['order_ref']} paid.'),
+        content: Text('Order #${o['order_ref']} paid.${stamps == null ? '' : ' Loyalty stamp $stamps of ${Loyalty.needed}.'}'),
         action: SnackBarAction(label: 'Receipt', onPressed: () => showReceiptDialog(context, id)),
       ));
     }
@@ -1893,6 +1976,28 @@ class _OpenOrdersDialogState extends State<_OpenOrdersDialog> {
                           '#${o['order_ref']} · ${money(n(o['total']))}'
                           '${o['table_no'] != null ? ' · Table ${o['table_no']}' : ''}',
                           style: const TextStyle(fontWeight: FontWeight.w800)),
+                      if (Modules.on(Modules.busyTables))
+                        Builder(builder: (_) {
+                          final t = parseTime(o['created_at']);
+                          final mins = t == null ? 0 : DateTime.now().difference(t).inMinutes;
+                          const types = {'eat_in': 'Table', 'take_away': 'Take away', 'delivery': 'Delivery'};
+                          const kitchen = {
+                            'new': 'Waiting for the kitchen',
+                            'in_progress': 'Being made',
+                            'ready': 'Ready',
+                            'collected': 'Handed over'
+                          };
+                          return Text(
+                              [
+                                types[o['order_type']] ?? '',
+                                if ('${o['customer_name'] ?? ''}'.trim().isNotEmpty) '${o['customer_name']}',
+                                mins < 60 ? 'waiting $mins min' : 'waiting ${mins ~/ 60}h ${mins % 60}m',
+                                kitchen[o['status']] ?? '',
+                              ].where((x) => x.isNotEmpty).join(' · '),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: mins >= 30 ? Brand.red : (mins >= 15 ? Brand.amber : Brand.muted)));
+                        }),
                       Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
                       if (paid > 0)
                         Text('Paid ${money(paid)} · still owed ${money(balance)}',

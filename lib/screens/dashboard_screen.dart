@@ -5,6 +5,9 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
+import '../modules/dashboard_more.dart';
+import '../modules/modules.dart';
+import '../platform/auto_backup.dart';
 
 /// Quick numbers from the data saved on this device.
 class DashboardScreen extends StatelessWidget {
@@ -44,6 +47,19 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 4),
             const Text('Saved on this device, so it still works without internet. Tap a box for the details.',
                 style: TextStyle(color: Brand.muted)),
+            // Backups module: tell managers when backups have stopped.
+            if (AutoBackup.instance.warning != null && const ['admin', 'supervisor'].contains(auth.role))
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4D6), borderRadius: BorderRadius.circular(10), border: Border.all(color: Brand.gold)),
+                child: Row(children: [
+                  const Icon(Icons.warning_amber_rounded, color: Brand.amber),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(AutoBackup.instance.warning!, style: const TextStyle(fontWeight: FontWeight.w700))),
+                ]),
+              ),
             const SizedBox(height: 20),
             Wrap(
               spacing: 16,
@@ -57,6 +73,10 @@ class DashboardScreen extends StatelessWidget {
                 _Stat(value: '${stock.length}', label: 'STOCK ITEMS', colour: Brand.navyLight, onTap: () => _details(context, 'stock')),
               ],
             ),
+            if (Modules.on(Modules.dashboard) && const ['admin', 'supervisor'].contains(auth.role)) ...[
+              const SizedBox(height: 24),
+              const DashboardMore(),
+            ],
           ],
         );
       },

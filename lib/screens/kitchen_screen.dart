@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../modules/modules.dart';
 import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
@@ -171,6 +172,8 @@ class _KitchenScreenState extends State<KitchenScreen> {
         _maybeAlert(cancelled);
         final active = all
             .where((o) => o['status'] == 'new' || o['status'] == 'in_progress')
+            // Kitchen module: an order with only non-kitchen items (e.g. drinks) is not shown.
+            .where((o) => OrderRepo.itemsFor(o['id'] as String).any(Modules.forKitchen))
             .toList()
           ..sort((a, b) => '${a['sent_at'] ?? a['created_at']}'.compareTo('${b['sent_at'] ?? b['created_at']}'));
         _announce(active);
@@ -239,7 +242,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
       for (var k = 1; k < n; k++) {
         if (heights[k] < heights[c] - 0.5) c = k;
       }
-      final lines = _groups(OrderRepo.itemsFor(o['id'] as String));
+      final lines = _groups(OrderRepo.itemsFor(o['id'] as String).where(Modules.forKitchen).toList());
       final notes = lines.where((g) => g.notes.isNotEmpty).length;
       heights[c] += 180 + lines.length * 44 + notes * 40;
       cols[c].add(Padding(padding: EdgeInsets.only(bottom: 14 * s), child: _orderCard(o, s)));
@@ -366,7 +369,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
 
   Widget _orderCard(Map<String, dynamic> o, double s) {
     final id = o['id'] as String;
-    final lines = _groups(OrderRepo.itemsFor(id));
+    final lines = _groups(OrderRepo.itemsFor(id).where(Modules.forKitchen).toList());
     final live = lines.where((l) => !l.voided).toList();
     final started = o['status'] == 'in_progress';
     final since = parseTime(o['sent_at']) ?? parseTime(o['created_at']) ?? DateTime.now();
