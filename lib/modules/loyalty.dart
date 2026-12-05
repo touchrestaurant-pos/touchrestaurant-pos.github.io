@@ -52,32 +52,48 @@ class Loyalty {
   // ---- balance ----------------------------------------------------------------
 
   /// Stamps waiting in this till's outbox for a phone number (not in the database yet).
+  /// A stamp the database refused is not counted.
   static int _pending(String p) {
     var sum = 0;
     for (final e in LocalStore.pending()) {
       final v = e.value;
-      if (v['table'] != 'loyalty_stamps' || v['op'] != 'insert') continue;
+      if (v['table'] != 'loyalty_stamps' || v['op'] != 'insert' || LocalStore.isFailed(v)) continue;
       final row = v['row'] as Map;
       if (row['phone'] == p) sum += n(row['stamps']).toInt();
     }
     return sum;
   }
 
+  // Balances known on this till, by phone number: one small map, trimmed so it never grows without end.
+  static Map<String, dynamic> get _balances {
+    final v = LocalStore.getMeta('loyalty_balances');
+    return v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+  }
+
+  static Future<void> _setBalance(String p, int v) async {
+    final m = _balances..remove(p);
+    m[p] = v; // newest last
+    while (m.length > 3000) {
+      m.remove(m.keys.first);
+    }
+    await LocalStore.setMeta('loyalty_balances', m);
+  }
+
   /// The best known balance on this till: the last one read from the database plus the stamps
   /// given or used here since. Used on receipts and when the database cannot be reached.
   static int? cached(String phone) {
-    final v = LocalStore.getMeta('loyalty_bal_${normalise(phone)}');
+    final v = _balances[normalise(phone)];
     return v is num ? v.toInt() : null;
   }
 
-  /// Returns (stamps, fromDatabase). Works offline from the last known balance.
+  /// Returns (stamps, fromDatabase). Gives up on the database after 4 seconds and uses the last
+  /// known balance, so a till without internet never waits.
   static Future<(int, bool)> balance(String phone) async {
     final p = normalise(phone);
     try {
-      final rows = (await AppDb.from('loyalty_stamps').select('stamps').eq('phone', p)) as List;
-      final server = rows.fold<int>(0, (s, r) => s + n((r as Map)['stamps']).toInt());
+      final server = n(await AppDb.timed(AppDb.rpc('loyalty_balance', params: {'p_phone': p}))).toInt();
       final total = server + _pending(p); // stamps given here that have not been sent yet
-      await LocalStore.setMeta('loyalty_bal_$p', total);
+      await _setBalance(p, total);
       return (total, true);
     } catch (_) {
       return (cached(p) ?? _pending(p), false);
@@ -87,7 +103,8 @@ class Loyalty {
   static Future<void> _add(String orderId, String phone, String? name, int stamps, String kind) async {
     final p = normalise(phone);
     await LocalStore.sendOnly('loyalty_stamps', {
-      'id': LocalStore.newId(),
+      // An order earns one stamp: the same id each time, so a second try is saved once.
+      'id': kind == 'earn' ? LocalStore.idFor('loyalty-earn:$orderId') : LocalStore.newId(),
       'phone': p,
       'customer_name': (name ?? '').trim().isEmpty ? null : name!.trim(),
       'order_id': orderId,
@@ -96,7 +113,7 @@ class Loyalty {
       'created_by': AuthService.instance.currentUserId,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
-    await LocalStore.setMeta('loyalty_bal_$p', (cached(p) ?? 0) + stamps);
+    await _setBalance(p, (cached(p) ?? 0) + stamps);
     SyncService.instance.syncNow();
   }
 
@@ -108,9 +125,11 @@ class Loyalty {
     if (o == null || o['status'] == 'void' || !valid('${o['customer_phone'] ?? ''}')) return null;
     if (OrderRepo.balance(orderId) > tenderSlack) return null;
     if (n(o['total']) + tenderSlack < minSpend) return null;
-    final key = 'loyalty_earned_$orderId';
-    if (LocalStore.getMeta(key) == true) return null;
-    await LocalStore.setMeta(key, true);
+    // Orders that already earned a stamp on this till (the last 500 are remembered).
+    final earned = List<String>.from((LocalStore.getMeta('loyalty_earned') as List?) ?? const []);
+    if (earned.contains(orderId)) return null;
+    earned.add(orderId);
+    await LocalStore.setMeta('loyalty_earned', earned.length > 500 ? earned.sublist(earned.length - 500) : earned);
     await _add(orderId, '${o['customer_phone']}', '${o['customer_name'] ?? ''}', 1, 'earn');
     return cached('${o['customer_phone']}');
   }
@@ -121,10 +140,20 @@ class Loyalty {
 
   // ---- WhatsApp / SMS -------------------------------------------------------------
 
-  /// Opens WhatsApp (app or web) with the receipt written out. Needs internet at that moment.
-  static Future<bool> sendWhatsApp(String phone, String text) =>
-      launchUrl(Uri.parse('https://wa.me/${normalise(phone)}?text=${Uri.encodeComponent(text)}'),
-          mode: LaunchMode.externalApplication);
+  /// Opens WhatsApp with the receipt written out. The WhatsApp app is tried first (it keeps the
+  /// message and sends it when the internet is back); otherwise WhatsApp on the web.
+  static Future<bool> sendWhatsApp(String phone, String text) async {
+    final p = normalise(phone);
+    final t = Uri.encodeComponent(text);
+    try {
+      if (await launchUrl(Uri.parse('whatsapp://send?phone=$p&text=$t'), mode: LaunchMode.externalApplication)) {
+        return true;
+      }
+    } catch (_) {
+      // no WhatsApp app on this device
+    }
+    return launchUrl(Uri.parse('https://wa.me/$p?text=$t'), mode: LaunchMode.externalApplication);
+  }
 
   /// Opens the phone's messages app (Android tills) with the receipt.
   static Future<bool> sendSms(String phone, String text) =>
@@ -260,7 +289,7 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
           widget.rewardUsed
               ? const Text('Reward used', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w800))
               : FilledButton.tonal(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 34)),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: widget.onUseReward,
                   child: Text('Use reward: ${money(Loyalty.reward)} off'),
                 ),

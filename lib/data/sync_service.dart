@@ -102,7 +102,8 @@ class SyncService extends ChangeNotifier {
     'payments',
   ];
 
-  static const _busyTables = {'orders', 'order_items', 'payments', 'stock_items', 'modifiers', 'products'};
+  // company_settings is one small row: refreshing it often brings module switches to every till quickly.
+  static const _busyTables = {'company_settings', 'orders', 'order_items', 'payments', 'stock_items', 'modifiers', 'products'};
   DateTime? _lastFull;
 
   /// Forces every table to refresh on the next sync (after an admin change).
@@ -287,7 +288,19 @@ class SyncService extends ChangeNotifier {
           final id = item['id'];
           final existing = byId[id];
           if (existing != null) {
-            byId[id] = {...existing, ...Map<String, dynamic>.from(item['fields'] as Map)};
+            final fields = Map<String, dynamic>.from(item['fields'] as Map);
+            // A module change waiting to be sent: only the switches it changed go on top.
+            if (table == 'company_settings' && fields['modules'] is Map) {
+              final had = existing['modules'];
+              final sent = Map<String, dynamic>.from(fields['modules'] as Map);
+              final changed = sent['_changed'] is List ? (sent['_changed'] as List).map((e) => '$e').toSet() : sent.keys.toSet();
+              fields['modules'] = {
+                if (had is Map) ...Map<String, dynamic>.from(had),
+                for (final k in changed)
+                  if (k != '_changed' && sent.containsKey(k)) k: sent[k],
+              }..remove('_changed');
+            }
+            byId[id] = {...existing, ...fields};
           }
           break;
         case 'delete':

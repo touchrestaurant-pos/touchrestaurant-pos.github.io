@@ -197,7 +197,9 @@ void _details(BuildContext context, String kind) {
         final m = const {'cash': 'Cash', 'card_manual': 'Card', 'eft': 'EFT', 'account': 'On account'}['${p['method']}'] ?? '${p['method']}';
         byMethod[m] = (byMethod[m] ?? 0) + n(p['amount']);
       }
-      if (byMethod.isNotEmpty) {
+      // Blind cash-up module: only admins see how much was taken in cash (it is the expected drawer).
+      final hideTakings = Modules.on(Modules.blindCashup) && AuthService.instance.role != 'admin';
+      if (byMethod.isNotEmpty && !hideTakings) {
         children.add(_head('How customers paid'));
         for (final e in byMethod.entries) {
           children.add(_kv(e.key, money(e.value)));

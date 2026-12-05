@@ -25,7 +25,50 @@ class _ModulesTabState extends State<ModulesTab> {
   String? _msg;
   bool _err = false;
 
+  // One text box controller per setting, kept while the tab is open (typing is never reset).
+  final Map<String, TextEditingController> _ctrls = {};
+  TextEditingController _ctrl(String key, String value) {
+    final c = _ctrls.putIfAbsent(key, () => TextEditingController(text: value));
+    return c;
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> _set(Map<String, dynamic> v) async {
+    if (!Modules.available) {
+      _say('This database has not had the modules update yet, so switches cannot be saved. '
+          'Open RestoPOS on the server PC once (store database) or apply the update (cloud).', error: true);
+      return;
+    }
+    // Switching staff hours off: offer to end the shifts that are still open.
+    if (v[Modules.staffHours] == false) {
+      final open = LocalStore.rows('staff_shifts').where((s) => s['clock_out'] == null).toList();
+      if (open.isNotEmpty && mounted) {
+        final close = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('${open.length} ${open.length == 1 ? 'person is' : 'people are'} still clocked in'),
+            content: const Text('Clock them out now? Otherwise their shifts stay open until the module is on again.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Leave them open')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clock them out')),
+            ],
+          ),
+        );
+        if (close == true) {
+          final now = DateTime.now().toUtc().toIso8601String();
+          for (final sh in open) {
+            await LocalStore.patch('staff_shifts', sh['id'], {'clock_out': now});
+          }
+        }
+      }
+    }
     await Modules.set(v);
     if (mounted) setState(() {});
   }
@@ -91,7 +134,7 @@ class _ModulesTabState extends State<ModulesTab> {
       );
 
   Widget _number(String key, String label, num fallback, {String prefix = '', String? help, bool decimals = false}) {
-    final c = TextEditingController(text: '${Modules.value<num>(key, fallback)}');
+    final c = _ctrl(key, '${Modules.value<num>(key, fallback)}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
@@ -114,7 +157,7 @@ class _ModulesTabState extends State<ModulesTab> {
   }
 
   Widget _text(String key, String label, String fallback, {String? help}) {
-    final c = TextEditingController(text: Modules.value<String>(key, fallback));
+    final c = _ctrl(key, Modules.value<String>(key, fallback));
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
@@ -201,23 +244,35 @@ class _ModulesTabState extends State<ModulesTab> {
       ),
     );
     if (go != true) return;
+    var done = 0;
     try {
       for (final s in list) {
-        final q = n(s['qty_on_hand']).toDouble();
+        // Each item is read fresh from the database first, so a sale made a moment ago (or a
+        // second press of the button) never rounds the same item twice.
+        final fresh = await AppDb.timed(
+            AppDb.from('stock_items').select('id,qty_on_hand').eq('id', s['id']).maybeSingle());
+        if (fresh == null) continue;
+        final q = n((fresh as Map)['qty_on_hand']).toDouble();
         final delta = double.parse((q.round() - q).toStringAsFixed(4));
         if (delta == 0) continue;
-        await AppDb.from('stock_movements').insert({
+        await AppDb.timed(AppDb.from('stock_movements').insert({
           'stock_item_id': s['id'],
           'qty_change': delta,
           'reason': 'adjustment',
           'note': 'Rounded to whole pieces',
-        });
+        }));
+        done++;
       }
-      await SyncService.instance.syncAllNow();
-      _say('Rounded ${list.length} item${list.length == 1 ? '' : 's'} to whole pieces.');
+      _say('Rounded $done item${done == 1 ? '' : 's'} to whole pieces.');
     } catch (e) {
-      _say('Rounding needs the database connection. Try again when the till is connected.', error: true);
+      _say('Rounding needs the database connection${done > 0 ? ' ($done rounded before it stopped)' : ''}. '
+          'Try again when the till is connected.', error: true);
     }
+    // Refresh this till's stock either way, so the list above is right.
+    try {
+      await SyncService.instance.syncAllNow();
+    } catch (_) {}
+    if (mounted) setState(() {});
   }
 
   @override
@@ -228,6 +283,14 @@ class _ModulesTabState extends State<ModulesTab> {
           'Switch on only what this business needs. Each module is off until you switch it on, and switching it off '
           'again just hides it - nothing already saved is deleted. Modules apply to every till and work offline.',
           style: TextStyle(color: Brand.muted)),
+      if (!Modules.available)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+              'This database has not had the modules update yet, so modules cannot be switched on. On a store database, '
+              'open RestoPOS on the server PC once and it updates itself. A cloud database needs the update applied.',
+              style: TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+        ),
       if (_msg != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -238,11 +301,12 @@ class _ModulesTabState extends State<ModulesTab> {
         key: Modules.blindCashup,
         icon: Icons.visibility_off_outlined,
         title: 'Blind cash-up',
-        text: 'Staff count the drawer without seeing what it should hold. The expected amount and the difference '
-            'only show after the count is saved, so a short count cannot be "adjusted" to match.',
+        text: 'Staff count the drawer without seeing what it should hold, before or after saving, so a short count '
+            'cannot be "adjusted" to match. Only admins see the expected amount and the difference (and the cash '
+            'takings on the dashboard).',
         settings: [
           _switch('blind_cashup_admins', 'Admins count blind too',
-              help: 'Off: admins still see the expected amount while counting.'),
+              help: 'On: an admin who counts sees the result only after saving. Off: admins see the expected amount while counting.'),
         ],
       ),
       _module(

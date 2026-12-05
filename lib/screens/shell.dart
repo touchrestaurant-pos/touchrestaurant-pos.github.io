@@ -101,18 +101,20 @@ class _ShellState extends State<Shell> {
 
   int _index = 0;
 
-  /// Staff hours module: who was last asked "clock in now?" on this till (asked once per sign-in).
-  static String? _clockAskedFor;
+  /// Staff hours module: who has been asked "clock in now?" since the app opened (once each, so
+  /// switching people with a PIN does not ask again and again).
+  static final Set<String> _clockAsked = {};
 
   void _maybeAskClockIn() {
     final me = AuthService.instance.currentUserId;
-    if (me == null || me == _clockAskedFor) return;
-    _clockAskedFor = me;
+    if (me == null || _clockAsked.contains(me)) return;
     if (!StaffClock.enabled || Modules.value<bool>('clock_prompt', true) != true) return;
+    _clockAsked.add(me);
     if (StaffClock.openShift(me) != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (await StaffClock.toggle(context)) setState(() {});
+      // Checks the database first, in case this person already clocked in on another till.
+      if (await StaffClock.toggle(context, onlyIn: true)) setState(() {});
     });
   }
 

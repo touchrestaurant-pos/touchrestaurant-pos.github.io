@@ -52,7 +52,10 @@ Future<PushResult> pushOutbox(SyncBackend backend, {String? userId, bool manager
     }
     if (heldBack.contains(key)) continue;
     final owner = item['user'];
-    if (owner != null && userId != null && owner != userId && !manager) {
+    // Clock-ins/outs and loyalty stamps record who made them in the row itself, so the next
+    // person on this till may send them (a clock-out made just before signing out still arrives).
+    final anyone = const {'staff_shifts', 'loyalty_stamps'}.contains(item['table']);
+    if (owner != null && userId != null && owner != userId && !manager && !anyone) {
       heldBack.add(key);
       result.otherUser++;
       continue;

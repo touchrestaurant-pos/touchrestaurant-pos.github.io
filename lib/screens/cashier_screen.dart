@@ -355,9 +355,13 @@ class _CashierScreenState extends State<CashierScreen> {
       if (choice == null) return;
       if (choice == 'add') {
         final keep = List<CartLine>.from(_cart);
+        final hadDiscount = _discount > 0;
         _startAdding(open['id'] as String);
         setState(() => _cart.addAll(keep));
         refresh();
+        if (hadDiscount) {
+          _toast('The discount on these items was not carried over. Add it to the bill when paying, if it still applies.');
+        }
         return;
       }
     }
@@ -571,11 +575,14 @@ class _CashierScreenState extends State<CashierScreen> {
     final ref = _editingOrder?['order_ref'];
     final before = OrderRepo.itemsFor(id).map((i) => i['id']).toSet();
     await OrderRepo.addItems(id, List<CartLine>.from(_cart));
-    maybePrintKitchenTicket(id, onlyItemIds: OrderRepo.itemsFor(id).map((i) => i['id']).where((x) => !before.contains(x)).toSet());
+    final added = OrderRepo.itemsFor(id).where((i) => !before.contains(i['id'])).toList();
+    maybePrintKitchenTicket(id, onlyItemIds: added.map((i) => i['id']).toSet());
     SyncService.instance.syncNow();
     if (!mounted) return;
     _clear();
-    _toast('Items added to order #$ref and sent to the kitchen', orderId: id);
+    _toast(added.any(Modules.forKitchen)
+        ? 'Items added to order #$ref and sent to the kitchen'
+        : 'Items added to order #$ref (nothing for the kitchen)', orderId: id);
   }
 
   void _startAdding(String orderId) {
@@ -585,6 +592,7 @@ class _CashierScreenState extends State<CashierScreen> {
       _discount = 0;
       _discountReason = '';
       _discountApproval = null;
+      _rewardUsed = false;
       _editingOrderId = orderId;
       _view = 'menu';
       if (o != null) {

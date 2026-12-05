@@ -19,7 +19,10 @@ class PostgresBackend implements SyncBackend {
     try {
       await _pg.execute(sql, _sanitize(fields));
     } catch (e) {
-      if ('$e'.contains('duplicate key') || '$e'.contains('unique_violation')) return;
+      // A row already sent (same id) is skipped by ON CONFLICT above. Any other duplicate, e.g.
+      // an order number used twice, is refused and listed as "not saved" so nothing vanishes.
+      // The one exception: a loyalty stamp already given for that order.
+      if ('$e'.contains('loyalty_one_earn_per_order')) return;
       throw RefusedException('$e');
     }
   }

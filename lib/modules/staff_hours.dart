@@ -27,6 +27,23 @@ class StaffClock {
     return open.isEmpty ? null : open.first;
   }
 
+  /// Asks the database (briefly) for this person's open shift, in case they clocked in on another
+  /// till, and keeps it on this till. With no connection, this till's copy is used.
+  static Future<Map<String, dynamic>?> refreshOpen(String staffId) async {
+    try {
+      final since = DateTime.now().subtract(const Duration(days: 3)).toUtc().toIso8601String();
+      final res = await AppDb.timed(
+          AppDb.from('staff_shifts').select().eq('staff_id', staffId).gte('clock_in', since), seconds: 3);
+      final server = (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final mine = {for (final r in server) r['id']: r};
+      final rest = LocalStore.rows('staff_shifts').where((r) => r['staff_id'] != staffId || !mine.containsKey(r['id']));
+      await LocalStore.setRows('staff_shifts', SyncService.withPending('staff_shifts', [...rest, ...mine.values]));
+    } catch (_) {
+      // offline: this till's copy will do
+    }
+    return openShift(staffId);
+  }
+
   static Future<void> clockIn(String staffId) async {
     if (openShift(staffId) != null) return;
     await LocalStore.insert('staff_shifts', {
@@ -53,10 +70,13 @@ class StaffClock {
       t == null ? '--:--' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   /// Asks, then clocks the signed-in person in or out. Returns true when something changed.
-  static Future<bool> toggle(BuildContext context) async {
+  /// [onlyIn]: the sign-in prompt, which only asks when the person is not on shift yet.
+  static Future<bool> toggle(BuildContext context, {bool onlyIn = false}) async {
     final me = AuthService.instance.currentUserId;
     if (me == null) return false;
-    final open = openShift(me);
+    final open = await refreshOpen(me);
+    if (onlyIn && open != null) return false;
+    if (!context.mounted) return false;
     final since = parseTime(open?['clock_in']);
     final ok = await showDialog<bool>(
       context: context,
@@ -167,13 +187,14 @@ class _StaffHoursViewState extends State<StaffHoursView> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    await _loadRates();
     List<Map<String, dynamic>> rows;
     try {
-      final res = await AppDb.from('staff_shifts')
+      final res = await AppDb.timed(AppDb.from('staff_shifts')
           .select()
           .gte('clock_in', _from.toUtc().toIso8601String())
           .lt('clock_in', _to.add(const Duration(days: 1)).toUtc().toIso8601String())
-          .order('clock_in');
+          .order('clock_in'), seconds: 6);
       rows = (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       _localOnly = false;
     } catch (_) {
@@ -203,8 +224,24 @@ class _StaffHoursViewState extends State<StaffHoursView> {
 
   Map<String, dynamic>? _staff(String id) => LocalStore.row('staff_profiles', id);
 
+  /// Pay per hour (admin only), from the staff_pay table, kept on this till for offline use.
+  double? _rate(String id) {
+    final r = LocalStore.row('staff_pay', id)?['hourly_rate'];
+    return r == null ? null : n(r).toDouble();
+  }
+
+  Future<void> _loadRates() async {
+    try {
+      final res = await AppDb.timed(AppDb.from('staff_pay').select());
+      final rows = (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      await LocalStore.setRows('staff_pay', SyncService.withPending('staff_pay', rows));
+    } catch (_) {
+      // offline: the rates saved on this till are used
+    }
+  }
+
   Future<void> _setRate(Map<String, dynamic> s) async {
-    final c = TextEditingController(text: s['hourly_rate'] == null ? '' : n(s['hourly_rate']).toStringAsFixed(2));
+    final c = TextEditingController(text: _rate('${s['id']}')?.toStringAsFixed(2) ?? '');
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -224,7 +261,10 @@ class _StaffHoursViewState extends State<StaffHoursView> {
     );
     if (v == null) return;
     final rate = double.tryParse(v.replaceAll(',', '.').trim());
-    await LocalStore.patch('staff_profiles', s['id'], {'hourly_rate': rate == null ? null : round2(rate)});
+    final fields = {'hourly_rate': rate == null ? null : round2(rate)};
+    // Saved offline-first: a new row is added if there is none, then the rate is always set.
+    await LocalStore.insert('staff_pay', {'id': s['id'], ...fields});
+    await LocalStore.sendPatch('staff_pay', s['id'], fields);
     SyncService.instance.syncNow();
     if (mounted) setState(() {});
   }
@@ -364,7 +404,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
     for (final e in byStaff.entries) {
       final s = _staff(e.key);
       final name = '${s?['full_name'] ?? 'Former staff'}';
-      final rate = s?['hourly_rate'] == null ? null : n(s!['hourly_rate']).toDouble();
+      final rate = _rate(e.key);
       final hrs = e.value.where((x) => x['clock_out'] != null).fold<double>(0, (a, x) => a + _hours(x));
       if (hrs <= 0) continue; // only open shifts so far
       if (rate == null || rate <= 0) {
@@ -425,7 +465,31 @@ class _StaffHoursViewState extends State<StaffHoursView> {
         ),
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    // The same wages booked before (same dates)? Ask first, so they are not paid twice.
+    try {
+      final had = (await AppDb.timed(AppDb.from('expenses')
+              .select('id,amount,spent_on')
+              .eq('category', 'Wages')
+              .eq('description', desc.text.trim()))) as List;
+      if (had.isNotEmpty && mounted) {
+        final again = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Already booked?'),
+            content: Text('An expense "${desc.text.trim()}" of ${money(n((had.first as Map)['amount']))} is already in Finance. Book it again?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Book again')),
+            ],
+          ),
+        );
+        if (again != true) return;
+      }
+    } catch (_) {
+      // checked again by the insert below, which needs the connection anyway
+    }
+    if (!mounted) return;
     try {
       await AppDb.from('expenses').insert({
         'category': 'Wages',
@@ -460,8 +524,9 @@ class _StaffHoursViewState extends State<StaffHoursView> {
     for (final id in ids) {
       final h = byStaff[id]!.fold<double>(0, (a, x) => a + _hours(x));
       totalHours += h;
-      final rate = n(_staff(id)?['hourly_rate']).toDouble();
-      totalWages += h * rate;
+      final rate = _rate(id) ?? 0;
+      // Wages count finished shifts only, the same as "Book wages" does.
+      totalWages += byStaff[id]!.where((x) => x['clock_out'] != null).fold<double>(0, (a, x) => a + _hours(x)) * rate;
     }
     final today = _day(DateTime.now());
     Widget preset(String l, DateTime f, DateTime t) => ActionChip(
@@ -515,7 +580,8 @@ class _StaffHoursViewState extends State<StaffHoursView> {
         _Stat('Wages', money(round2(totalWages))),
         _Stat('Shifts', '${_shifts.length}'),
         FilledButton.icon(
-            onPressed: _shifts.isEmpty ? null : () => _bookWages(byStaff),
+            // Not from this till's partial copy: the full dates come from the database.
+            onPressed: _shifts.isEmpty || _localOnly ? null : () => _bookWages(byStaff),
             icon: const Icon(Icons.request_quote_outlined),
             label: const Text('Book wages as an expense')),
         OutlinedButton.icon(
@@ -539,7 +605,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
               final s = _staff(id);
               final list = byStaff[id]!;
               final hrs = list.fold<double>(0, (a, x) => a + _hours(x));
-              final rate = s?['hourly_rate'] == null ? null : n(s!['hourly_rate']).toDouble();
+              final rate = _rate(id);
               final onShift = list.any((x) => x['clock_out'] == null);
               return ListTile(
                 onTap: () => setState(() => _open.contains(id) ? _open.remove(id) : _open.add(id)),
@@ -589,7 +655,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final s in staffWithoutShifts)
             ActionChip(
-              label: Text('${s['full_name']}: ${s['hourly_rate'] == null ? 'not set' : '${money(n(s['hourly_rate']))}/h'}'),
+              label: Text('${s['full_name']}: ${_rate('${s['id']}') == null ? 'not set' : '${money(_rate('${s['id']}')!)}/h'}'),
               onPressed: () => _setRate(s),
             ),
         ]),

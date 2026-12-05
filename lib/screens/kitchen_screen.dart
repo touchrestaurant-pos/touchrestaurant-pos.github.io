@@ -40,7 +40,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
     for (final o in active) {
       now.add('o:${o['id']}');
       for (final i in OrderRepo.itemsFor(o['id'] as String)) {
-        if (i['added_later'] == true && i['voided'] != true) now.add('i:${i['id']}');
+        if (i['added_later'] == true && i['voided'] != true && Modules.forKitchen(i)) now.add('i:${i['id']}');
       }
     }
     final seen = _seen;
@@ -173,7 +173,12 @@ class _KitchenScreenState extends State<KitchenScreen> {
         final active = all
             .where((o) => o['status'] == 'new' || o['status'] == 'in_progress')
             // Kitchen module: an order with only non-kitchen items (e.g. drinks) is not shown.
-            .where((o) => OrderRepo.itemsFor(o['id'] as String).any(Modules.forKitchen))
+            // An order whose items have not arrived yet still shows.
+            .where((o) {
+              if (!Modules.on(Modules.kitchenItems)) return true;
+              final items = OrderRepo.itemsFor(o['id'] as String);
+              return items.isEmpty || items.any(Modules.forKitchen);
+            })
             .toList()
           ..sort((a, b) => '${a['sent_at'] ?? a['created_at']}'.compareTo('${b['sent_at'] ?? b['created_at']}'));
         _announce(active);

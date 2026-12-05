@@ -19,6 +19,11 @@ import 'pg_client.dart';
 ///    update / delete with eq / gte / order / limit / range / single) and
 ///    turns it into plain parameterised SQL.
 class AppDb {
+  /// Runs a query (or rpc) but gives up after [seconds], so a till whose router is up but whose
+  /// internet is down does not sit waiting; callers then fall back to what the till already has.
+  static Future<dynamic> timed(dynamic query, {int seconds = 4}) =>
+      Future<dynamic>.value(query).timeout(Duration(seconds: seconds));
+
   static Future<dynamic> rpc(String name, {Map<String, dynamic>? params}) async {
     if (!DbProfiles.isPostgres) {
       return Supabase.instance.client.rpc(name, params: params);

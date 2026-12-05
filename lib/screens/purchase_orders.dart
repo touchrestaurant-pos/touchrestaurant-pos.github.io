@@ -239,14 +239,24 @@ class _PoEditorState extends State<_PoEditor> {
     setState(() => _busy = true);
     final used = <String, double>{};
     try {
-      final rows = await AppDb.from('stock_movements')
-          .select('stock_item_id,qty_change')
-          .inFilter('reason', ['sale', 'sale_void']) // a voided sale puts its stock back
-          .gte('created_at', DateTime.now().subtract(Duration(days: days)).toUtc().toIso8601String())
-          .inFilter('stock_item_id', items.map((i) => i['id']).toList());
-      for (final r in rows as List) {
-        final id = '${r['stock_item_id']}';
-        used[id] = (used[id] ?? 0) - n(r['qty_change']).toDouble();
+      // Read in pages of 1000 (the cloud database returns at most 1000 rows per request).
+      final since = DateTime.now().subtract(Duration(days: days)).toUtc().toIso8601String();
+      final ids = items.map((i) => i['id']).toList();
+      for (var from = 0; from < 200000; from += 1000) {
+        final page = (await AppDb.timed(
+            AppDb.from('stock_movements')
+                .select('id,stock_item_id,qty_change')
+                .inFilter('reason', ['sale', 'sale_void']) // a voided sale puts its stock back
+                .gte('created_at', since)
+                .inFilter('stock_item_id', ids)
+                .order('id')
+                .range(from, from + 999),
+            seconds: 8)) as List;
+        for (final r in page) {
+          final id = '${r['stock_item_id']}';
+          used[id] = (used[id] ?? 0) - n(r['qty_change']).toDouble();
+        }
+        if (page.length < 1000) break;
       }
     } catch (_) {
       if (mounted) {

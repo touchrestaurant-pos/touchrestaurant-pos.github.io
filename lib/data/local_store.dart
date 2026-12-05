@@ -60,6 +60,10 @@ class LocalStore {
 
   static String newId() => _uuid.v4();
 
+  /// The same id every time for the same [name] (e.g. "the loyalty stamp earned by order X"), so
+  /// a row made twice, on one till or two, is saved once.
+  static String idFor(String name) => _uuid.v5('6ba7b811-9dad-11d1-80b4-00c04fd430c8', name);
+
   // ---- cached tables ----------------------------------------------------
 
   static List<Map<String, dynamic>> rows(String table) {
@@ -127,6 +131,20 @@ class LocalStore {
       await insert(table, data);
     }
   }
+
+  /// Changes this device's copy of a row only (nothing is sent).
+  static Future<void> setCached(String table, dynamic id, Map<String, dynamic> fields) async {
+    final list = rows(table);
+    final i = list.indexWhere((r) => r['id'] == id);
+    if (i < 0) return;
+    list[i] = {...list[i], ...fields};
+    await _cache.put(table, list);
+  }
+
+  /// Sends a change to the database as its own upload, never folded into another one, and
+  /// without touching this device's copy (the caller has already updated it).
+  static Future<void> sendPatch(String table, dynamic id, Map<String, dynamic> fields) =>
+      _put({'table': table, 'op': 'update', 'id': id, 'fields': fields, 'attempts': 0});
 
   /// A new row that is only sent to the database, not kept in this device's copy of the table
   /// (for tables that only ever grow, such as loyalty stamps).

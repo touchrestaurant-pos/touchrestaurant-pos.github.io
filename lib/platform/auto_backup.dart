@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/app_db.dart';
 import '../data/db_profiles.dart';
 import '../data/local_store.dart';
 import '../modules/modules.dart';
@@ -46,7 +47,8 @@ class AutoBackup extends ChangeNotifier {
 
   /// A warning for managers when the module is on and no backup was made for 2 days.
   String? get warning {
-    if (!Modules.on(Modules.backup)) return null;
+    // Cloud databases are backed up by the cloud provider: no warning there.
+    if (!Modules.on(Modules.backup) || kIsWeb || !DbProfiles.isPostgres) return null;
     final last = lastAnywhere;
     if (last == null) return 'No automatic backup has been made yet. Set the backup folder under Settings > Backups & tools.';
     final days = DateTime.now().difference(last).inHours / 24;
@@ -115,20 +117,31 @@ class AutoBackup extends ChangeNotifier {
         String two(int x) => x.toString().padLeft(2, '0');
         final name = 'restopos_${t.year}-${two(t.month)}-${two(t.day)}_${two(t.hour)}${two(t.minute)}.backup';
         final file = '${dir.path}${Platform.pathSeparator}$name';
-        final r = await Process.run(
+        final p = await Process.start(
           dump,
           ['-h', DbProfiles.pgHost, '-p', '${DbProfiles.pgPort}', '-U', DbProfiles.pgUsername, '-w', '-F', 'c', '-f', file, DbProfiles.pgDatabase],
           environment: {'PGPASSWORD': DbProfiles.pgPassword},
         );
+        final errText = StringBuffer();
+        p.stderr.transform(const SystemEncoding().decoder).listen(errText.write);
+        p.stdout.drain<void>();
+        int code;
+        try {
+          // A stuck copy (e.g. a USB stick pulled out) is stopped after 20 minutes.
+          code = await p.exitCode.timeout(const Duration(minutes: 20));
+        } on TimeoutException {
+          p.kill();
+          code = -1;
+          errText.write('it took longer than 20 minutes and was stopped');
+        }
         final f = File(file);
-        if (r.exitCode != 0 || !f.existsSync() || f.lengthSync() == 0) {
-          error = 'The backup did not work: ${'${r.stderr}'.trim().split('\n').first}';
+        if (code != 0 || !f.existsSync() || f.lengthSync() == 0) {
+          error = 'The backup did not work: ${errText.toString().trim().split('\n').first}';
           if (f.existsSync()) f.deleteSync();
         } else {
           await LocalStore.setMeta('backup_last', t.toIso8601String());
           await LocalStore.setMeta('backup_last_file', file);
-          // Let every till know a backup was made (they warn when backups stop).
-          await Modules.set({'backup_last_at': t.toUtc().toIso8601String()});
+          await _tellOtherTills(t);
           _prune(dir);
         }
       }
@@ -139,6 +152,20 @@ class AutoBackup extends ChangeNotifier {
     running = false;
     notifyListeners();
     return error;
+  }
+
+  /// Lets every till know a backup was made (they warn when backups stop). Written straight to the
+  /// store database (this PC is next to it), so it does not wait for someone to sign in here.
+  Future<void> _tellOtherTills(DateTime t) async {
+    final at = t.toUtc().toIso8601String();
+    final payload = Modules.changePayload({'backup_last_at': at});
+    await LocalStore.setCached('company_settings', 1, {'modules': {...Modules.all, 'backup_last_at': at}});
+    try {
+      // The database takes only backup_last_at from this (the switches stay as they are).
+      await AppDb.timed(AppDb.from('company_settings').update({'modules': payload}).eq('id', 1));
+    } catch (_) {
+      await LocalStore.sendPatch('company_settings', 1, {'modules': payload});
+    }
   }
 
   void _prune(Directory dir) {

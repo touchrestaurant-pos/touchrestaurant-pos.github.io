@@ -30,10 +30,10 @@ class _DashboardMoreState extends State<DashboardMore> {
     final start = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 7));
     final end = start.add(const Duration(days: 1));
     try {
-      final rows = await AppDb.from('orders')
+      final rows = await AppDb.timed(AppDb.from('orders')
           .select('created_at,total,paid,status')
           .gte('created_at', start.toUtc().toIso8601String())
-          .lt('created_at', end.toUtc().toIso8601String());
+          .lt('created_at', end.toUtc().toIso8601String()), seconds: 6);
       _lastWeek = (rows as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .where((o) => o['paid'] == true && o['status'] != 'void')

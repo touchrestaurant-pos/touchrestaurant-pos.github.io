@@ -79,12 +79,16 @@ class _CashUpScreenState extends State<CashUpScreen> {
 
   int _qty(String k) => int.tryParse(_den[k]!.text.trim()) ?? 0;
 
-  /// Blind cash-up module: the expected amount and the difference stay hidden until this count is
-  /// saved (admins see them unless "Admins count blind too" is on).
+  bool get _isAdmin =>
+      '${LocalStore.row('staff_profiles', AuthService.instance.currentUserId)?['role'] ?? AuthService.instance.role}' == 'admin';
+
+  /// Blind cash-up module: whoever counts never sees the expected amount or the difference, not
+  /// even after saving (so a recount cannot be "adjusted" to match). Admins see them; with
+  /// "Admins count blind too" on, an admin sees them once the count is saved.
   bool get _blind {
-    if (!Modules.on(Modules.blindCashup) || _sum?['done'] != null) return false;
-    final role = '${LocalStore.row('staff_profiles', AuthService.instance.currentUserId)?['role'] ?? ''}';
-    return role != 'admin' || Modules.value<bool>('blind_cashup_admins', false);
+    if (!Modules.on(Modules.blindCashup)) return false;
+    if (!_isAdmin) return true;
+    return Modules.value<bool>('blind_cashup_admins', false) && _sum?['done'] == null;
   }
 
   /// Total of the notes and coins typed in.
@@ -174,7 +178,9 @@ class _CashUpScreenState extends State<CashUpScreen> {
             .order('business_date', ascending: false)
             .limit(_histMax + 1);
       }
-      final rows = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      var rows = (hist as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      // Blind cash-up: the day being counted is not listed with its expected amount.
+      if (_blind) rows = rows.where((r) => '${r['business_date']}' != _d(_day)).toList();
       _histCapped = rows.length > _histMax;
       _history = rows.take(_histMax).toList();
     } catch (_) {
@@ -238,7 +244,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(replacing ? 'Replace the earlier cash-up?' : 'Save this cash-up?'),
         content: Text(_blind
-            ? 'Save the count of ${money(counted)}? After saving you will see what the drawer should hold.'
+            ? 'Save the count of ${money(counted)}?${_isAdmin ? ' After saving you will see what the drawer should hold.' : ''}'
+                '${replacing ? '\n\nThis count replaces the one saved earlier. The earlier count stays in the audit log.' : ''}'
             : 'Expected ${money(expected)}, counted ${money(counted)}. '
             '${variance == 0 ? 'The drawer balances.' : (variance > 0 ? 'Over by ${money(variance)}.' : 'Short by ${money(-variance)}.')}'
             '${replacing ? '\n\nThis count replaces the one saved earlier for this day. The earlier count stays in the audit log.' : ''}'),
@@ -282,17 +289,21 @@ class _CashUpScreenState extends State<CashUpScreen> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cash-up saved.')));
       }
       await _load();
-      // Blind count: now show what the drawer should have held.
+      // Blind count: an admin now sees what the drawer should have held; anyone else only that
+      // the count is saved.
       if (wasBlind && mounted) {
         final done = _sum?['done'] as Map?;
         final v = n(done?['variance']).toDouble();
+        final showResult = _isAdmin && done != null;
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Count saved'),
-            content: Text('Counted ${money(n(done?['counted_cash']))}. The drawer should have held '
-                '${money(n(done?['expected_cash']))}.\n\n'
-                '${v.abs() < 0.005 ? 'The drawer balances.' : (v > 0 ? 'Over by ${money(v)}.' : 'Short by ${money(-v)}.')}'),
+            content: Text(showResult
+                ? 'Counted ${money(n(done['counted_cash']))}. The drawer should have held '
+                    '${money(n(done['expected_cash']))}.\n\n'
+                    '${v.abs() < 0.005 ? 'The drawer balances.' : (v > 0 ? 'Over by ${money(v)}.' : 'Short by ${money(-v)}.')}'
+                : 'Your count of ${money(counted)} is saved. The manager sees the result.'),
             actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
           ),
         );
@@ -610,8 +621,9 @@ class _CashUpScreenState extends State<CashUpScreen> {
         const Expanded(
             child: Text('Cash-up',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy))),
-        OutlinedButton.icon(
-            onPressed: _loading ? null : _summaryReport, icon: const Icon(Icons.summarize_outlined, size: 18), label: const Text('Summary report')),
+        if (!_blind)
+          OutlinedButton.icon(
+              onPressed: _loading ? null : _summaryReport, icon: const Icon(Icons.summarize_outlined, size: 18), label: const Text('Summary report')),
         const SizedBox(width: 8),
         OutlinedButton.icon(
             onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh, size: 18), label: const Text('Refresh')),
@@ -668,9 +680,10 @@ class _CashUpScreenState extends State<CashUpScreen> {
             color: const Color(0xFFDDF3E6),
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Text(
-                  'A cash-up is saved for this ${_staff == null ? 'day' : 'drawer'}: expected ${money(n(done['expected_cash']))}, counted ${money(n(done['counted_cash']))}, '
-                  'variance ${money(n(done['variance']))}. If you count again, the new count replaces it (the earlier one stays in the audit log).'),
+              child: Text(_blind
+                  ? 'A count is saved for this ${_staff == null ? 'day' : 'drawer'}. If you count again, the new count replaces it (the earlier one stays in the audit log).'
+                  : 'A cash-up is saved for this ${_staff == null ? 'day' : 'drawer'}: expected ${money(n(done['expected_cash']))}, counted ${money(n(done['counted_cash']))}, '
+                      'variance ${money(n(done['variance']))}. If you count again, the new count replaces it (the earlier one stays in the audit log).'),
             ),
           ),
         LayoutBuilder(builder: (context, box) {

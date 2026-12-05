@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../auth/auth_service.dart';
 import 'local_store.dart';
+import '../modules/modules.dart';
 
 num n(dynamic v) => num.tryParse('$v') ?? 0;
 
@@ -406,7 +407,9 @@ class OrderRepo {
     }
     await recalc(orderId);
     final o = LocalStore.row('orders', orderId);
-    if (o != null && (o['status'] == 'ready' || o['status'] == 'collected')) {
+    // Back to the kitchen only when something added is cooked there (kitchen module: not for drinks only).
+    final forKitchen = lines.any((l) => Modules.forKitchen({'product_id': l.productId}));
+    if (o != null && forKitchen && (o['status'] == 'ready' || o['status'] == 'collected')) {
       await LocalStore.patch('orders', orderId, {'status': 'in_progress'});
     }
   }
