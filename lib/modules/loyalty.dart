@@ -134,6 +134,36 @@ class Loyalty {
     return cached('${o['customer_phone']}');
   }
 
+  /// Managers: cards that went below zero (the same reward used on two tills without a connection).
+  /// Returns null when the database cannot be reached.
+  static Future<List<Map<String, dynamic>>?> belowZero() async {
+    try {
+      final res = await AppDb.timed(AppDb.rpc('loyalty_below_zero'), seconds: 6);
+      return (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Managers: puts a card back to zero (a correction, kept in the stamp history).
+  static Future<void> setToZero(String phone, int stamps, String? name) async {
+    if (stamps >= 0) return;
+    final p = normalise(phone);
+    await LocalStore.sendOnly('loyalty_stamps', {
+      'id': LocalStore.newId(),
+      'phone': p,
+      'customer_name': name,
+      'order_id': null,
+      'stamps': -stamps,
+      'kind': 'adjust',
+      'note': 'fix',
+      'created_by': AuthService.instance.currentUserId,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await _setBalance(p, 0);
+    SyncService.instance.syncNow();
+  }
+
   /// Uses a reward on an order (takes the stamps off).
   static Future<void> redeemFor(String orderId, String phone, String? name) =>
       _add(orderId, phone, name, -needed, 'redeem');
@@ -278,10 +308,12 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
           child: Text(
             enough
                 ? 'Reward ready'
+                : s < 0
+                ? 'Card is ${-s} stamp${s == -1 ? '' : 's'} behind (a reward was used twice)'
                 : s == 0
                 ? 'New loyalty card ($need stamp${need == 1 ? '' : 's'} for ${Loyalty.rewardName})'
                 : '$s of $need stamp${need == 1 ? '' : 's'}${_live ? '' : ' (last known)'}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: s < 0 ? Brand.red : null),
             overflow: TextOverflow.ellipsis,
           ),
         ),

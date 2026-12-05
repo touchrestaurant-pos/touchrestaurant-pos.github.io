@@ -61,6 +61,15 @@ class Modules {
     SyncService.instance.syncNow();
   }
 
+  /// Blind cash-up module: whether the person counting must not see the expected amount.
+  /// Anyone but an admin always counts blind (even after saving). An admin counts blind only with
+  /// "Admins count blind too" on, and only until the count is saved.
+  static bool blindCount({required bool isAdmin, required bool saved}) {
+    if (!on(blindCashup)) return false;
+    if (!isAdmin) return true;
+    return value<bool>('blind_cashup_admins', false) && !saved;
+  }
+
   // Products kept off the kitchen, worked out at most every 2 seconds (the kitchen screen asks often).
   static Set<dynamic> _offKitchen = const {};
   static DateTime? _offKitchenAt;
@@ -75,6 +84,9 @@ class Modules {
     }
     return _offKitchen;
   }
+
+  /// Forgets the worked-out kitchen list (it is worked out again on the next check).
+  static void forgetKitchenList() => _offKitchenAt = null;
 
   /// Kitchen module: whether an order line goes to the kitchen screen and kitchen slip.
   /// With the module off, everything goes to the kitchen (as before).

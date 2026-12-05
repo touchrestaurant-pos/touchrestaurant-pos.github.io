@@ -61,41 +61,41 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   /// Unsent sales are saved under the person who made them, so warn before someone else signs in over them.
   Future<void> _confirmLogout(BuildContext context, AuthService auth) async {
-    // Staff hours module: offer to end the shift too.
+    // One question at most: the open shift (staff hours module) and changes not sent yet.
     final shift = StaffClock.enabled ? StaffClock.openShift(auth.currentUserId) : null;
-    if (shift != null) {
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Clock out as well?'),
-          content: Text('You are still clocked in (since ${StaffClock.hhmm(parseTime(shift['clock_in']))}).'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('Log out, stay on shift')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, 'out'), child: const Text('Clock out and log out')),
-          ],
-        ),
-      );
-      if (choice == null) return;
-      if (choice == 'out') await StaffClock.clockOut(shift);
-      if (!context.mounted) return;
+    final pending = LocalStore.pendingCount;
+    if (shift == null && pending == 0) {
+      auth.signOut();
+      return;
     }
-    if (LocalStore.pendingCount > 0) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Some changes have not been sent'),
-          content: Text('${LocalStore.pendingCount} changes on this device have not reached the server yet. '
-              'Stay signed in with the internet on until the sync light is green. '
-              'If you sign out, they stay on this device and are sent the next time you (or a manager) sign in here. Sign out anyway?'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay signed in')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out anyway')),
-          ],
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(shift != null ? 'Sign out - and clock out?' : 'Some changes have not been sent'),
+        content: SizedBox(
+          width: 440,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (shift != null)
+              Text('You are still clocked in (since ${StaffClock.hhmm(parseTime(shift['clock_in']))}).'),
+            if (shift != null && pending > 0) const SizedBox(height: 12),
+            if (pending > 0)
+              Text('$pending change${pending == 1 ? '' : 's'} on this device ${pending == 1 ? 'has' : 'have'} not reached the server yet. '
+                  'They stay on this device and are sent the next time someone signs in here.',
+                  style: const TextStyle(color: Brand.amber, fontWeight: FontWeight.w600)),
+          ]),
         ),
-      );
-      if (go != true) return;
-    }
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Stay signed in')),
+          if (shift != null) ...[
+            TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('Sign out, stay on shift')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'out'), child: const Text('Clock out and sign out')),
+          ] else
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'go'), child: const Text('Sign out anyway')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'out' && shift != null) await StaffClock.clockOut(shift);
     auth.signOut();
   }
 

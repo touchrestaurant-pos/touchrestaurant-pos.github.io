@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -787,6 +791,10 @@ class _GrvTab extends StatelessWidget {
                         subtitle: Text(
                             '${g['received_on']}${('${g['delivery_note'] ?? ''}').isEmpty ? '' : ' · Delivery note ${g['delivery_note']}'}'),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                              tooltip: 'Print this delivery',
+                              icon: const Icon(Icons.print_outlined),
+                              onPressed: () => _open(context, g, print: true)),
                           if (g['status'] == 'posted') Text(money(n(g['total'])), style: const TextStyle(fontWeight: FontWeight.w700)),
                           const SizedBox(width: 12),
                           Chip(
@@ -804,9 +812,9 @@ class _GrvTab extends StatelessWidget {
     );
   }
 
-  Future<void> _open(BuildContext context, Map<String, dynamic>? grv) async {
+  Future<void> _open(BuildContext context, Map<String, dynamic>? grv, {bool print = false}) async {
     await Navigator.of(context).push(MaterialPageRoute(
-        fullscreenDialog: true, builder: (_) => GrvEditor(grv: grv)));
+        fullscreenDialog: true, builder: (_) => GrvEditor(grv: grv, printOnOpen: print)));
   }
 }
 
@@ -829,8 +837,9 @@ class _GrvLine {
 }
 
 class GrvEditor extends StatefulWidget {
-  const GrvEditor({this.grv});
+  const GrvEditor({this.grv, this.printOnOpen = false});
   final Map<String, dynamic>? grv;
+  final bool printOnOpen; // opened with the list's print button
 
   @override
   State<GrvEditor> createState() => GrvEditorState();
@@ -863,6 +872,120 @@ class GrvEditorState extends State<GrvEditor> {
           expiry: l['expiry_date'] == null ? null : DateTime.tryParse('${l['expiry_date']}'),
         ));
       }
+    }
+    if (widget.printOnOpen && g != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _print());
+    }
+  }
+
+  /// The delivery as an A4 page (goods received voucher), from this till's copy, so it prints offline.
+  Future<Uint8List> _grvPdf() async {
+    final c = companyRow() ?? {};
+    final g = widget.grv;
+    final no = '${g?['grv_no'] ?? 'Delivery'}';
+    final status = _reversed ? 'REVERSED' : (_posted ? 'Posted' : 'DRAFT - not posted yet');
+    final sup = _supplier == null ? null : LocalStore.row('suppliers', _supplier);
+    final by = LocalStore.row('staff_profiles', g?['received_by'])?['full_name'];
+    final rate = vatRate();
+    final vat = round2(_lines
+            .where((l) => (_item(l.itemId)?['vat_type'] ?? 'standard') == 'standard')
+            .fold<double>(0.0, (s, l) => s + l.total) *
+        rate /
+        100);
+    final doc = pw.Document(title: no);
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(36),
+      build: (ctx) => [
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text('GOODS RECEIVED VOUCHER', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+            pw.Text('$no   ·   $status', style: const pw.TextStyle(fontSize: 11)),
+          ])),
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            pw.Text('${c['company_name'] ?? ''}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+            if ('${c['address'] ?? ''}'.isNotEmpty) pw.Text('${c['address']}', style: const pw.TextStyle(fontSize: 9)),
+            if ('${c['vat_number'] ?? ''}'.isNotEmpty) pw.Text('VAT no. ${c['vat_number']}', style: const pw.TextStyle(fontSize: 9)),
+          ]),
+        ]),
+        pw.SizedBox(height: 14),
+        pw.Table(columnWidths: {0: const pw.FixedColumnWidth(110)}, children: [
+          for (final r in [
+            ['Supplier', '${sup?['name'] ?? '-'}${'${sup?['vat_no'] ?? ''}'.isEmpty ? '' : '  (VAT ${sup!['vat_no']})'}'],
+            ['Received on', _date(_on)],
+            ['Delivery note', _note.text.trim().isEmpty ? '-' : _note.text.trim()],
+            if (by != null) ['Received by', '$by'],
+          ])
+            pw.TableRow(children: [
+              pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 2), child: pw.Text(r[0], style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
+              pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 2), child: pw.Text(r[1])),
+            ]),
+        ]),
+        pw.SizedBox(height: 14),
+        pw.TableHelper.fromTextArray(
+          headers: ['Item', 'Ordered', 'Received', 'Cost per unit', 'Total', 'Expiry'],
+          data: [
+            for (final l in _lines)
+              () {
+                final it = _item(l.itemId);
+                final unit = '${it?['unit'] ?? ''}';
+                return [
+                  '${it?['name'] ?? 'Unknown'}',
+                  l.ordered.text.trim().isEmpty ? '' : '${l.ordered.text.trim()} $unit',
+                  '${_qty(l.recQty)} $unit',
+                  money(l.unitCost),
+                  money(l.total),
+                  l.expiry == null ? '' : _date(l.expiry!),
+                ];
+              }(),
+          ],
+          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+          cellStyle: const pw.TextStyle(fontSize: 9),
+          headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+          cellAlignments: {
+            1: pw.Alignment.centerRight,
+            2: pw.Alignment.centerRight,
+            3: pw.Alignment.centerRight,
+            4: pw.Alignment.centerRight,
+          },
+        ),
+        pw.SizedBox(height: 8),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            pw.Text('Subtotal excl. VAT ${money(_subtotal)}'),
+            pw.Text('VAT ${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 1)}% ${money(vat)}'),
+            pw.Text('Total ${money(round2(_subtotal + vat))}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+          ]),
+        ),
+        if ('${g?['notes'] ?? ''}'.trim().isNotEmpty) ...[pw.SizedBox(height: 10), pw.Text('Notes: ${g!['notes']}')],
+        pw.SizedBox(height: 36),
+        pw.Row(children: [
+          pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Container(height: 1, color: PdfColors.grey600),
+            pw.SizedBox(height: 3),
+            pw.Text('Received by (name and signature)', style: const pw.TextStyle(fontSize: 9)),
+          ])),
+          pw.SizedBox(width: 40),
+          pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Container(height: 1, color: PdfColors.grey600),
+            pw.SizedBox(height: 3),
+            pw.Text('Driver / supplier (name and signature)', style: const pw.TextStyle(fontSize: 9)),
+          ])),
+        ]),
+      ],
+    ));
+    return doc.save();
+  }
+
+  /// Prints the delivery (the Windows print dialog). Works offline.
+  Future<void> _print() async {
+    try {
+      final bytes = await _grvPdf();
+      await Printing.layoutPdf(name: '${widget.grv?['grv_no'] ?? 'Delivery'}', onLayout: (_) async => bytes);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not print: $e')));
     }
   }
 
@@ -1087,6 +1210,11 @@ class GrvEditorState extends State<GrvEditor> {
       appBar: AppBar(
         title: Text(isNew ? 'Receive stock' : '${widget.grv!['grv_no']}${_reversed ? ' (reversed)' : (_posted ? ' (posted)' : ' (draft)')}'),
         actions: [
+          if (!isNew)
+            TextButton.icon(
+                onPressed: _busy ? null : _print,
+                icon: const Icon(Icons.print, color: Colors.white),
+                label: const Text('Print', style: TextStyle(color: Colors.white))),
           if (!isNew && !_posted)
             IconButton(onPressed: _busy ? null : _delete, icon: const Icon(Icons.delete_outline), tooltip: 'Delete draft'),
           if (_posted && !_reversed && const ['admin', 'supervisor'].contains(AuthService.instance.role))

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -99,8 +100,9 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _open(Map<String, dynamic>? po) async {
-    await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PoEditor(po: po)));
+  Future<void> _open(Map<String, dynamic>? po, {bool print = false}) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PoEditor(po: po, printOnOpen: print)));
     _load();
   }
 
@@ -162,16 +164,22 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
                     subtitle: Text(
                         '${'${p['created_at']}'.substring(0, 10)} · ${(p['purchase_order_lines'] as List?)?.length ?? 0} items · '
                         '${money(((p['purchase_order_lines'] as List?) ?? const []).fold<double>(0.0, (s, l) => s + n(l['qty']) * n(l['unit_cost']).toDouble()))} excl. VAT'),
-                    trailing: Chip(
-                      label: Text(const {'draft': 'Draft', 'sent': 'Sent', 'received': 'Received', 'cancelled': 'Cancelled'}[p['status']] ??
-                          '${p['status']}'),
-                      backgroundColor: switch (p['status']) {
-                        'sent' => const Color(0xFFDCE8FF),
-                        'received' => const Color(0xFFDDF3E6),
-                        'cancelled' => const Color(0xFFEDEFF4),
-                        _ => const Color(0xFFFFF1CC),
-                      },
-                    ),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                          tooltip: 'Print this order',
+                          icon: const Icon(Icons.print_outlined),
+                          onPressed: () => _open(p, print: true)),
+                      Chip(
+                        label: Text(const {'draft': 'Draft', 'sent': 'Sent', 'received': 'Received', 'cancelled': 'Cancelled'}[p['status']] ??
+                            '${p['status']}'),
+                        backgroundColor: switch (p['status']) {
+                          'sent' => const Color(0xFFDCE8FF),
+                          'received' => const Color(0xFFDDF3E6),
+                          'cancelled' => const Color(0xFFEDEFF4),
+                          _ => const Color(0xFFFFF1CC),
+                        },
+                      ),
+                    ]),
                   ),
               ]),
       ),
@@ -191,8 +199,9 @@ class _PoLine {
 }
 
 class _PoEditor extends StatefulWidget {
-  const _PoEditor({this.po});
+  const _PoEditor({this.po, this.printOnOpen = false});
   final Map<String, dynamic>? po;
+  final bool printOnOpen; // opened with the list's print button
 
   @override
   State<_PoEditor> createState() => _PoEditorState();
@@ -219,6 +228,9 @@ class _PoEditorState extends State<_PoEditor> {
       for (final l in (p['purchase_order_lines'] as List? ?? const [])) {
         _lines.add(_PoLine(l['stock_item_id'] as String, qty: _q(l['qty']), cost: '${n(l['unit_cost'])}'));
       }
+    }
+    if (widget.printOnOpen && p != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _print());
     }
   }
 
@@ -379,8 +391,30 @@ class _PoEditorState extends State<_PoEditor> {
 
   Future<String> _poNo() async {
     if (_id == null) return 'PO';
+    if ('${widget.po?['po_no'] ?? ''}'.isNotEmpty && widget.po?['id'] == _id) return '${widget.po!['po_no']}';
     final r = await AppDb.from('purchase_orders').select('po_no').eq('id', _id!).single();
     return '${r['po_no']}';
+  }
+
+  /// Prints the order (the Windows print dialog). An order still being edited is saved first;
+  /// a received or cancelled order is printed as it is.
+  Future<void> _print() async {
+    try {
+      if (!_locked) {
+        final id = await _save();
+        if (id == null) return;
+      }
+      final poNo = await _poNo();
+      final bytes = await _pdf(poNo);
+      await Printing.layoutPdf(name: poNo, onLayout: (_) async => bytes);
+    } catch (e) {
+      _say('Could not print: $e');
+    }
+  }
+
+  Future<void> _downloadLocked() async {
+    final poNo = await _poNo();
+    await downloadBytes('$poNo.pdf', await _pdf(poNo), 'application/pdf');
   }
 
   String _text(String poNo) {
@@ -407,6 +441,9 @@ class _PoEditorState extends State<_PoEditor> {
       build: (ctx) => [
         pw.Text('PURCHASE ORDER', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
         pw.Text(poNo, style: const pw.TextStyle(fontSize: 12)),
+        pw.Text('Date: ${'${widget.po?['created_at'] ?? DateTime.now().toIso8601String()}'.substring(0, 10)}'
+            '${_status == 'draft' ? '' : '   ·   ${const {'sent': 'Sent', 'received': 'Received', 'cancelled': 'Cancelled'}[_status] ?? _status}'}',
+            style: const pw.TextStyle(fontSize: 10)),
         pw.SizedBox(height: 12),
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Expanded(
@@ -598,14 +635,21 @@ class _PoEditorState extends State<_PoEditor> {
           child: Text('Estimated total excl. VAT ${money(_total)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         ),
         const SizedBox(height: 20),
-        if (_locked)
+        if (_locked) ...[
           Text(_status == 'received' ? 'This order was received. The delivery is under Receive stock.' : 'This order was cancelled.',
-              style: const TextStyle(color: Brand.muted))
-        else
+              style: const TextStyle(color: Brand.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            FilledButton.icon(onPressed: _busy ? null : _print, icon: const Icon(Icons.print), label: const Text('Print')),
+            OutlinedButton.icon(
+                onPressed: _busy ? null : _downloadLocked, icon: const Icon(Icons.picture_as_pdf), label: const Text('Download PDF')),
+          ]),
+        ] else
           Wrap(spacing: 10, runSpacing: 10, children: [
             OutlinedButton(onPressed: _busy ? null : () async {
               if (await _save() != null) _say('Saved.');
             }, child: const Text('Save draft')),
+            OutlinedButton.icon(onPressed: _busy ? null : _print, icon: const Icon(Icons.print), label: const Text('Print')),
             OutlinedButton.icon(onPressed: _busy ? null : _download, icon: const Icon(Icons.picture_as_pdf), label: const Text('Download PDF')),
             FilledButton.icon(onPressed: _busy ? null : _send, icon: const Icon(Icons.send), label: const Text('Send to supplier')),
             FilledButton.icon(

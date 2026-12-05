@@ -6,6 +6,7 @@ import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../platform/auto_backup.dart';
 import '../theme.dart';
+import 'loyalty.dart';
 import 'modules.dart';
 
 /// Units counted in whole pieces (the "Whole units" module keeps these free of fractions).
@@ -275,6 +276,45 @@ class _ModulesTabState extends State<ModulesTab> {
     if (mounted) setState(() {});
   }
 
+  /// Loyalty: the list of cards that went below zero, with a way to put one back to zero.
+  Future<void> _cardsBelowZero() async {
+    final rows = await Loyalty.belowZero();
+    if (!mounted) return;
+    if (rows == null) {
+      _say('The list needs the database connection. Try again when the till is connected.', error: true);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Loyalty cards below zero'),
+          content: SizedBox(
+            width: 460,
+            child: rows.isEmpty
+                ? const Text('No card is below zero.')
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (final r in List.of(rows))
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${r['customer_name'] ?? 'No name'} · +${r['phone']}'),
+                        subtitle: Text('${r['stamps']} stamps · last used ${'${r['last_at'] ?? ''}'.split('T').first.split(' ').first}'),
+                        trailing: TextButton(
+                          child: const Text('Set to 0'),
+                          onPressed: () async {
+                            await Loyalty.setToZero('${r['phone']}', n(r['stamps']).toInt(), r['customer_name'] as String?);
+                            setD(() => rows.remove(r));
+                          },
+                        ),
+                      ),
+                  ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final frac = _fractional;
@@ -430,6 +470,18 @@ class _ModulesTabState extends State<ModulesTab> {
             _number('loyalty_reward', 'Reward value', 50, prefix: 'R ', decimals: true,
                 help: 'Taken off the order when the customer uses the reward.'),
             _text('loyalty_reward_name', 'Reward description', 'R50 off your order'),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.warning_amber_rounded),
+              label: const Text('Cards below zero'),
+              onPressed: _cardsBelowZero,
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                  'If two tills without a connection both let a customer use the same reward, the card goes below zero '
+                  'and the next reward waits until enough stamps are earned again.',
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
+            ),
           ],
         ],
       ),

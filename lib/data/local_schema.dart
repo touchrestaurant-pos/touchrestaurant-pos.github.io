@@ -359,6 +359,66 @@ class LocalSchema {
         execute function public.loyalty_reverse_on_void();;
       alter table public.staff_pay disable row level security;;
     ''',
+    '043_loyalty_refunds': r'''
+      alter table public.loyalty_stamps add column if not exists note text;;
+      create or replace function public.loyalty_reverse_on_void() returns trigger
+      language plpgsql security definer set search_path = '' as $$
+      begin
+        insert into public.loyalty_stamps(phone, customer_name, order_id, stamps, kind, note)
+          select phone, max(customer_name), new.id, -sum(stamps)::int, 'adjust', 'void'
+            from public.loyalty_stamps where order_id = new.id
+           group by phone having sum(stamps) <> 0;
+        return null;
+      end $$;;
+      create or replace function public.loyalty_on_refund() returns trigger
+      language plpgsql security definer set search_path = '' as $$
+      declare v_total numeric; v_refunded numeric; v_kept numeric; v_min numeric;
+      begin
+        if not exists (select 1 from public.loyalty_stamps where order_id = new.order_id) then
+          return null;
+        end if;
+        select total into v_total from public.orders where id = new.order_id;
+        select coalesce(sum(amount), 0) into v_refunded from public.refunds where order_id = new.order_id;
+        v_kept := coalesce(v_total, 0) - v_refunded;
+        select coalesce((modules->>'loyalty_min_spend')::numeric, 50) into v_min
+          from public.company_settings where id = 1;
+        if v_kept <= 0.01 then
+          insert into public.loyalty_stamps(phone, customer_name, order_id, stamps, kind, note)
+            select phone, max(customer_name), new.order_id, -sum(stamps)::int, 'adjust', 'refund'
+              from public.loyalty_stamps where order_id = new.order_id
+             group by phone having sum(stamps) <> 0;
+        elsif v_kept + 0.01 < coalesce(v_min, 50) then
+          insert into public.loyalty_stamps(phone, customer_name, order_id, stamps, kind, note)
+            select e.phone, e.customer_name, new.order_id, -e.stamps, 'adjust', 'refund'
+              from public.loyalty_stamps e
+             where e.order_id = new.order_id and e.kind = 'earn'
+               and not exists (select 1 from public.loyalty_stamps a
+                                where a.order_id = new.order_id and a.kind = 'adjust'
+                                  and a.note in ('refund', 'void') and a.stamps < 0);
+        end if;
+        return null;
+      end $$;;
+      drop trigger if exists trg_loyalty_refund on public.refunds;;
+      create trigger trg_loyalty_refund after insert on public.refunds
+        for each row execute function public.loyalty_on_refund();;
+      create or replace function public.loyalty_below_zero()
+      returns table (phone text, customer_name text, stamps integer, last_at timestamptz)
+      language plpgsql stable security definer set search_path = '' as $$
+      begin
+        if coalesce((select public.my_role())::text, '') not in ('admin', 'supervisor') then
+          raise exception 'Only a supervisor or admin can see this';
+        end if;
+        return query
+          select l.phone, max(l.customer_name), sum(l.stamps)::int, max(l.created_at)
+            from public.loyalty_stamps l
+           group by l.phone
+          having sum(l.stamps) < 0
+           order by max(l.created_at) desc
+           limit 200;
+      end $$;;
+      revoke all on function public.loyalty_below_zero() from public, anon;;
+      grant execute on function public.loyalty_below_zero() to authenticated;;
+    ''',
   };
 
   /// Runs any steps this database has not had yet. Never throws: a database the

@@ -158,11 +158,16 @@ class SyncService extends ChangeNotifier {
 
   /// Safe to call often: a call made while a sync is running schedules one more.
   Future<void> syncNow() async {
-    // Guard: need either a Supabase session or a local postgres user.
-    if (DbProfiles.isPostgres) {
-      if (AuthService.instance.localUserId == null) return;
-    } else {
-      if (_db.auth.currentSession == null) return;
+    // Guard: need either a Supabase session or a local postgres user. (Nothing is set up at all,
+    // e.g. in the automated tests: there is nothing to sync with.)
+    try {
+      if (DbProfiles.isPostgres) {
+        if (AuthService.instance.localUserId == null) return;
+      } else {
+        if (_db.auth.currentSession == null) return;
+      }
+    } catch (_) {
+      return;
     }
     if (syncing) {
       _again = true;

@@ -85,11 +85,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
   /// Blind cash-up module: whoever counts never sees the expected amount or the difference, not
   /// even after saving (so a recount cannot be "adjusted" to match). Admins see them; with
   /// "Admins count blind too" on, an admin sees them once the count is saved.
-  bool get _blind {
-    if (!Modules.on(Modules.blindCashup)) return false;
-    if (!_isAdmin) return true;
-    return Modules.value<bool>('blind_cashup_admins', false) && _sum?['done'] == null;
-  }
+  bool get _blind => Modules.blindCount(isAdmin: _isAdmin, saved: _sum?['done'] != null);
 
   /// Total of the notes and coins typed in.
   double get _denomTotal => round2(_denoms.entries.fold<double>(0, (t, e) => t + _qty(e.key) * e.value));
