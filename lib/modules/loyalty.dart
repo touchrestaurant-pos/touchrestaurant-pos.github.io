@@ -63,11 +63,11 @@ class Loyalty {
     return sum;
   }
 
-  /// The last balance read from the database, kept for when the database cannot be reached.
+  /// The best known balance on this till: the last one read from the database plus the stamps
+  /// given or used here since. Used on receipts and when the database cannot be reached.
   static int? cached(String phone) {
-    final p = normalise(phone);
-    final v = LocalStore.getMeta('loyalty_bal_$p');
-    return v is num ? v.toInt() + _pending(p) : (_pending(p) != 0 ? _pending(p) : null);
+    final v = LocalStore.getMeta('loyalty_bal_${normalise(phone)}');
+    return v is num ? v.toInt() : null;
   }
 
   /// Returns (stamps, fromDatabase). Works offline from the last known balance.
@@ -76,11 +76,11 @@ class Loyalty {
     try {
       final rows = (await AppDb.from('loyalty_stamps').select('stamps').eq('phone', p)) as List;
       final server = rows.fold<int>(0, (s, r) => s + n((r as Map)['stamps']).toInt());
-      await LocalStore.setMeta('loyalty_bal_$p', server);
-      return (server + _pending(p), true);
+      final total = server + _pending(p); // stamps given here that have not been sent yet
+      await LocalStore.setMeta('loyalty_bal_$p', total);
+      return (total, true);
     } catch (_) {
-      final c = LocalStore.getMeta('loyalty_bal_$p');
-      return ((c is num ? c.toInt() : 0) + _pending(p), false);
+      return (cached(p) ?? _pending(p), false);
     }
   }
 
@@ -96,6 +96,7 @@ class Loyalty {
       'created_by': AuthService.instance.currentUserId,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
+    await LocalStore.setMeta('loyalty_bal_$p', (cached(p) ?? 0) + stamps);
     SyncService.instance.syncNow();
   }
 
@@ -246,7 +247,9 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            s == 0
+            enough
+                ? 'Reward ready ($s stamp${s == 1 ? '' : 's'})'
+                : s == 0
                 ? 'New loyalty card ($need stamp${need == 1 ? '' : 's'} for ${Loyalty.rewardName})'
                 : '$s of $need stamp${need == 1 ? '' : 's'}${_live ? '' : ' (last known)'}',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
@@ -259,7 +262,7 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
               : FilledButton.tonal(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 34)),
                   onPressed: widget.onUseReward,
-                  child: Text('Use reward: ${Loyalty.rewardName}', overflow: TextOverflow.ellipsis),
+                  child: Text('Use reward: ${money(Loyalty.reward)} off'),
                 ),
       ]),
     );

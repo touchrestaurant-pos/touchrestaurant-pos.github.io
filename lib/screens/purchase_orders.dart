@@ -241,7 +241,7 @@ class _PoEditorState extends State<_PoEditor> {
     try {
       final rows = await AppDb.from('stock_movements')
           .select('stock_item_id,qty_change')
-          .eq('reason', 'sale')
+          .inFilter('reason', ['sale', 'sale_void']) // a voided sale puts its stock back
           .gte('created_at', DateTime.now().subtract(Duration(days: days)).toUtc().toIso8601String())
           .inFilter('stock_item_id', items.map((i) => i['id']).toList());
       for (final r in rows as List) {

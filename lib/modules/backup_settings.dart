@@ -105,7 +105,7 @@ class _BackupSettingsCardState extends State<BackupSettingsCard> {
               ]),
               const SizedBox(height: 10),
               Text('Last backup on this PC: ${_when(b.lastOnThisPc)}'
-                  '${b.lastAnywhere != null && b.lastAnywhere != b.lastOnThisPc ? ' · on any PC: ${_when(b.lastAnywhere)}' : ''}'),
+                  '${b.lastAnywhere != null && _when(b.lastAnywhere) != _when(b.lastOnThisPc) ? ' · on any PC: ${_when(b.lastAnywhere)}' : ''}'),
               if (b.lastError != null)
                 Text(b.lastError!, style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),

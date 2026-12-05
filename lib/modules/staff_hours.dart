@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
@@ -93,6 +95,23 @@ class ClockChip extends StatefulWidget {
 }
 
 class _ClockChipState extends State<ClockChip> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keep "On shift 2h 05m" counting up.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final open = StaffClock.openShift(AuthService.instance.currentUserId);
@@ -232,13 +251,16 @@ class _StaffHoursViewState extends State<StaffHoursView> {
     final staffList = LocalStore.rows('staff_profiles').where((s) => s['active'] != false).toList()
       ..sort((a, b) => '${a['full_name']}'.compareTo('${b['full_name']}'));
     String? who = shift?['staff_id'] as String? ?? staffId ?? (staffList.isEmpty ? null : staffList.first['id'] as String);
-    DateTime inAt = parseTime(shift?['clock_in']) ?? DateTime(_to.year, _to.month, _to.day, 8);
+    final today = _day(DateTime.now());
+    final day = _to.isBefore(today) ? _to : today.subtract(const Duration(days: 1));
+    DateTime inAt = parseTime(shift?['clock_in']) ?? DateTime(day.year, day.month, day.day, 8);
     DateTime? outAt = shift == null ? inAt.add(const Duration(hours: 8)) : parseTime(shift['clock_out']);
     final note = TextEditingController(text: '${shift?['note'] ?? ''}');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
-        final bad = outAt != null && outAt!.isBefore(inAt);
+        final future = DateTime.now().add(const Duration(minutes: 5));
+        final bad = (outAt != null && outAt!.isBefore(inAt)) || inAt.isAfter(future) || (outAt?.isAfter(future) ?? false);
         return AlertDialog(
           title: Text(shift == null ? 'Add a shift' : 'Correct this shift'),
           content: SizedBox(
@@ -281,7 +303,8 @@ class _StaffHoursViewState extends State<StaffHoursView> {
               if (bad)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('Clock out must be after clock in.', style: TextStyle(color: Brand.red)),
+                  child: Text('Clock out must be after clock in, and neither can be in the future.',
+                      style: TextStyle(color: Brand.red)),
                 ),
             ]),
           ),
@@ -343,9 +366,10 @@ class _StaffHoursViewState extends State<StaffHoursView> {
       final name = '${s?['full_name'] ?? 'Former staff'}';
       final rate = s?['hourly_rate'] == null ? null : n(s!['hourly_rate']).toDouble();
       final hrs = e.value.where((x) => x['clock_out'] != null).fold<double>(0, (a, x) => a + _hours(x));
+      if (hrs <= 0) continue; // only open shifts so far
       if (rate == null || rate <= 0) {
         noRate.add(name);
-      } else if (hrs > 0) {
+      } else {
         lines[name] = round2(hrs * rate);
       }
     }
