@@ -15,7 +15,7 @@ if (-not $flutter) { $flutter = 'C:\src\flutter\bin\flutter.bat' }
 Say ''
 Say 'Part 1 of 2: app tests (about 1 minute)...' 'Cyan'
 Push-Location $repo
-& $flutter test --reporter expanded 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append | Write-Host
+& $flutter test --reporter expanded 2>&1 | ForEach-Object { "$_" } | ForEach-Object { Add-Content -Path $log -Value $_; Write-Host $_ }
 $appOk = ($LASTEXITCODE -eq 0)
 Pop-Location
 if ($appOk) { Say 'APP TESTS PASSED' 'Green' } else { Say 'APP TESTS FAILED (see above)' 'Red' }
@@ -27,16 +27,20 @@ $pgRoot = Get-ChildItem -Path (Join-Path $env:ProgramFiles 'PostgreSQL') -Direct
     Where-Object { Test-Path (Join-Path $_.FullName 'bin\psql.exe') } |
     Sort-Object { [int](($_.Name -split '\.')[0] -replace '\D', '0') } -Descending | Select-Object -First 1
 $dbOk = $false
+$dbSkipped = $false
 if (-not $pgRoot) {
     Say 'PostgreSQL was not found on this PC, so the database tests were skipped (run this on the server PC).' 'Yellow'
 } else {
     $psql = Join-Path $pgRoot.FullName 'bin\psql.exe'
-    $sec = Read-Host 'Type the postgres password (used only for the test database)' -AsSecureString
+    $sec = Read-Host 'Type the postgres password (or just press Enter to skip the database tests)' -AsSecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
     $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    if (-not $env:PGPASSWORD) { $dbSkipped = $true }
+}
+if ($pgRoot -and -not $dbSkipped) {
     $common = @('-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-w', '-X', '-q')
-    & $psql @common -d postgres -c 'drop database if exists restopos_test' -c 'create database restopos_test' 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append | Write-Host
+    & $psql @common -d postgres -c 'drop database if exists restopos_test' -c 'create database restopos_test' 2>&1 | ForEach-Object { "$_" } | ForEach-Object { Add-Content -Path $log -Value $_; Write-Host $_ }
     if ($LASTEXITCODE -ne 0) {
         Say 'Could not make the test database (wrong password, or PostgreSQL not running).' 'Red'
     } else {
@@ -49,7 +53,7 @@ if (-not $pgRoot) {
         } else {
             & $psql @common -d restopos_test -f (Join-Path $repo 'tools\tests\modules_db_test.sql') 2>&1 |
                 ForEach-Object { "$_" } | Where-Object { $_ -match 'ok \d|FAILED|ERROR|PASSED' } |
-                ForEach-Object { $_ -replace '^.*(WARNING|ERROR):\s*', '' } | Tee-Object -FilePath $log -Append | Write-Host
+                ForEach-Object { $_ -replace '^.*(WARNING|ERROR):\s*', '' } | ForEach-Object { Add-Content -Path $log -Value $_; Write-Host $_ }
             $dbOk = ($LASTEXITCODE -eq 0)
         }
         & $psql @common -d postgres -c 'drop database if exists restopos_test' 2>&1 | Out-Null
@@ -57,7 +61,8 @@ if (-not $pgRoot) {
     $env:PGPASSWORD = $null
     if ($dbOk) { Say 'DATABASE TESTS PASSED' 'Green' } else { Say 'DATABASE TESTS FAILED (see above)' 'Red' }
 }
+if ($dbSkipped) { Say 'Database tests skipped.' 'Yellow' }
 
 Say ''
-if ($appOk -and $dbOk) { Say 'ALL TESTS PASSED' 'Green' } else { Say 'SOME TESTS FAILED - see test_log.txt in the restaurant-pos folder.' 'Red' }
+if ($appOk -and ($dbOk -or $dbSkipped)) { Say ($(if ($dbSkipped) { 'APP TESTS PASSED (database tests skipped)' } else { 'ALL TESTS PASSED' })) 'Green' } else { Say 'SOME TESTS FAILED - see test_log.txt in the restaurant-pos folder.' 'Red' }
 Read-Host 'Press Enter to close'

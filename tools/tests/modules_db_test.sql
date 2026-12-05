@@ -1,4 +1,4 @@
--- RestoPOS: database tests for the optional modules (updates 041-043).
+-- RestoPOS: database tests for the optional modules (updates 041-044).
 -- Run on a FRESH, EMPTY test database made from tools/local_setup.sql (Run-Tests does this),
 -- never on the shop's database. Each test raises an error when something is wrong; the last
 -- line printed is "ALL DATABASE TESTS PASSED".
@@ -82,7 +82,8 @@ end $$;
 insert into public.loyalty_stamps(phone, stamps, kind) values ('27820000009', -10, 'redeem');
 select set_config('app.current_user_id', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin
-  if not exists (select 1 from public.loyalty_below_zero() where phone = '27820000009' and stamps = -10) then
+  if not exists (select 1 from jsonb_array_elements(public.loyalty_below_zero()) e
+                  where e->>'phone' = '27820000009' and (e->>'stamps')::int = -10) then
     raise exception 'TEST 5 FAILED: card below zero not listed';
   end if;
 end $$;
