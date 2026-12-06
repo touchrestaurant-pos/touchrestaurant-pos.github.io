@@ -115,6 +115,7 @@ class AppTheme extends ChangeNotifier {
   Palette palette = Palette.standard;
   String id = 'standard';
   String _last = '';
+  DateTime? _localAt; // when an admin last chose a theme on this till
 
   Palette _make(String id, int? primary, int? accent) {
     if (id == 'standard') return Palette.standard;
@@ -126,7 +127,8 @@ class AppTheme extends ChangeNotifier {
   }
 
   /// Takes a saved theme ({preset, primary, accent}); does nothing when it is the one already showing.
-  void applyConfig(dynamic cfg, {bool cache = true}) {
+  void applyConfig(dynamic cfg, {bool cache = true, bool fromUser = false}) {
+    if (fromUser) _localAt = DateTime.now();
     var pid = 'standard';
     int? pr, ac;
     if (cfg is Map) {
@@ -167,6 +169,9 @@ class AppTheme extends ChangeNotifier {
 
   /// From the company settings whenever they change.
   void syncFrom(Map<String, dynamic>? company) {
+    // Just chosen on this till: an older copy still arriving from the server must not undo it.
+    final at = _localAt;
+    if (at != null && DateTime.now().difference(at) < const Duration(seconds: 45)) return;
     final m = company?['modules'];
     if (m is Map && m.containsKey('ui_theme')) {
       applyConfig(m['ui_theme']);

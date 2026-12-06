@@ -58,7 +58,7 @@ class _ThemeCardState extends State<ThemeCard> {
   }
 
   Future<void> _save(Map<String, dynamic> cfg) async {
-    AppTheme.instance.applyConfig(cfg);
+    AppTheme.instance.applyConfig(cfg, fromUser: true);
     if (!Modules.available) {
       setState(() => _note = 'Applied on this till only: the store database needs its update before the colours can be shared with other tills.');
       return;
