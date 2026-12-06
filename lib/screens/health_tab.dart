@@ -358,6 +358,14 @@ Future<List<HealthCheck>> runHealthChecks() async {
   out.add(HealthCheck('Errors on this till', recent == 0 ? 'None in the last 24 hours.' : '$recent in the last 24 hours (in the support file).',
       recent > 5 ? 1 : 0));
   if (LocalStore.training) out.add(HealthCheck('Training mode', 'ON - sales on this till are practice only.', 1));
+  if (DbProfiles.isPostgres) {
+    out.add(HealthCheck('Standby server', AuthService.instance.usingStandby
+        ? 'IN USE: the main server failed and this till is on the standby (${DbProfiles.pgStandbyHost}).'
+        : (DbProfiles.pgStandbyHost.isEmpty
+            ? 'None set up. A second PC with a live copy keeps the store going if the server PC dies (see the kit, Standby server).'
+            : 'Set up: ${DbProfiles.pgStandbyHost} takes over if it is switched on as the main server.'),
+        AuthService.instance.usingStandby ? 2 : 0));
+  }
   if (PowerCheck.uncleanLastTime) {
     out.add(HealthCheck('Last shutdown', 'RestoPOS did not close properly last time (power cut?). Nothing was lost.', 1));
   }

@@ -23,6 +23,8 @@ import 'data/logo_store.dart';
 import 'platform/window_mode.dart';
 import 'platform/auto_backup.dart';
 import 'platform/power_check.dart';
+import 'platform/app_updater.dart';
+import 'platform/first_connect.dart';
 import 'screens/shell.dart';
 import 'widgets/touch_keyboard.dart';
 import 'theme.dart';
@@ -44,6 +46,8 @@ Future<void> main(List<String> args) async {
   LicenseService.instance.start();
 
   await DbProfiles.keepOldDefault();
+  // A new install: the setup left this PC's database connection next to the app (connect.json).
+  await FirstConnect.importIfThere();
   if (!DbProfiles.hasActive) {
     await _initNoDatabase();
   } else if (DbProfiles.isPostgres) {
@@ -79,6 +83,8 @@ Future<void> main(List<String> args) async {
   TillRegistry.instance.start();
   // Owner's daily summary module: the email from the PC that sends it.
   OwnerSummary.instance.start();
+  // App updates loaded into the store database by an admin.
+  AppUpdater.instance.start();
   // Pictures and wallpapers: fetch what is new now, then check again as the app syncs.
   MediaStore.instance.refresh(force: true);
   SyncService.instance.addListener(() => MediaStore.instance.refresh());

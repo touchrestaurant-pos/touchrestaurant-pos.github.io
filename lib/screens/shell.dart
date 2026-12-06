@@ -302,6 +302,16 @@ class _ShellState extends State<Shell> {
                             style: const TextStyle(color: Color(0xFF7A5B00), fontWeight: FontWeight.w700)),
                       ),
               ),
+              if (auth.usingStandby)
+                Container(
+                  width: double.infinity,
+                  color: const Color(0xFFFDE7EA),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: const Text(
+                      'Running on the STANDBY server: the main server could not be reached. Sales carry on as normal. '
+                      'Do not switch the old main server back on as the server - ask your supplier to set it up again from the standby.',
+                      style: TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+                ),
               if (PowerCheck.uncleanLastTime && const ['admin', 'supervisor'].contains(auth.role))
                 Material(
                   color: const Color(0xFFE8F0FE),

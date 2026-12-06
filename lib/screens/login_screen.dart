@@ -12,6 +12,7 @@ import '../widgets/wallpaper_slideshow.dart';
 import '../license/license_screen.dart';
 import '../license/license_service.dart';
 import '../theme.dart';
+import '../platform/first_connect.dart';
 import '../widgets/brand_mark.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -138,6 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
           final database = TextEditingController(text: existing?['database'] ?? 'restopos');
           final username = TextEditingController(text: existing?['username'] ?? 'postgres');
           final password = TextEditingController(text: existing?['password']);
+          final standby = TextEditingController(text: existing?['standby'] ?? '');
           var showPassword = false;
           String? err;
           final ok = await showDialog<bool>(
@@ -152,7 +154,22 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(child: TextField(controller: host, decoration: const InputDecoration(labelText: 'Host'))),
-                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Find the store server on this network',
+                        icon: const Icon(Icons.radar),
+                        onPressed: () async {
+                          set2(() => err = 'Looking for the store server on this network...');
+                          final found = await FirstConnect.findServers(port: int.tryParse(port.text.trim()) ?? 5432);
+                          if (found.isEmpty) {
+                            set2(() => err = 'No store server answered. Is the server PC on, and on the same network?');
+                          } else {
+                            host.text = found.first;
+                            set2(() => err = found.length == 1
+                                ? 'Found the store server at ${found.first}.'
+                                : 'Found ${found.length} servers: ${found.join(', ')}. Using ${found.first}; change it if needed.');
+                          }
+                        },
+                      ),
                       SizedBox(width: 80, child: TextField(controller: port, decoration: const InputDecoration(labelText: 'Port'))),
                     ]),
                     const SizedBox(height: 8),
@@ -172,6 +189,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                       icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility, size: 18),
                                       onPressed: () => set2(() => showPassword = !showPassword))))),
                     ]),
+                    const SizedBox(height: 8),
+                    TextField(
+                        controller: standby,
+                        decoration: const InputDecoration(
+                            labelText: 'Standby server address (optional)',
+                            helperText: 'A second PC with a live copy. Used only after it is switched on as the main server.',
+                            helperMaxLines: 2)),
                     const SizedBox(height: 6),
                     const Text('These are the PostgreSQL connection details on the store computer.',
                         style: TextStyle(color: Brand.muted, fontSize: 12)),
@@ -212,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
               }
             }
             await DbProfiles.savePostgres(name.text, host.text, port.text, database.text, username.text, password.text,
-                editing: existing?['name']);
+                editing: existing?['name'], standby: standby.text);
             set(() {});
           }
         }

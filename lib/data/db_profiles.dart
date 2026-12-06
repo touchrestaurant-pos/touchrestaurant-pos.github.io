@@ -60,6 +60,10 @@ class DbProfiles {
   static String get pgUsername => active['username'] ?? 'postgres';
   static String get pgPassword => active['password'] ?? '';
 
+  /// Standby server: a second PC with a live copy of the store database. Used only after it has
+  /// been switched on as the main server (promoted), never while the main server is still the main.
+  static String get pgStandbyHost => (active['standby'] ?? '').trim();
+
   /// Null when fine, otherwise what is wrong.
   static bool _taken(String name, String? editing) =>
       name.trim() == onlineName || saved.any((p) => p['name'] == name.trim() && p['name'] != editing);
@@ -110,7 +114,7 @@ class DbProfiles {
       editing: editing);
 
   static Future<void> savePostgres(String name, String host, String port, String database, String username, String password,
-          {String? editing}) =>
+          {String? editing, String standby = ''}) =>
       _put({
         'name': name.trim(),
         'type': 'postgres',
@@ -119,6 +123,7 @@ class DbProfiles {
         'database': database.trim(),
         'username': username.trim(),
         'password': password,
+        if (standby.trim().isNotEmpty) 'standby': standby.trim(),
       }, editing: editing);
 
   /// Removes a saved database from this device (nothing is deleted on the server).

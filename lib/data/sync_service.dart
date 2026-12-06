@@ -224,6 +224,10 @@ class SyncService extends ChangeNotifier {
     } catch (_) {
       online = false;
       lastError = 'Offline';
+      // Store database: if the main server is gone and the standby server has been switched on, use it.
+      if (DbProfiles.isPostgres && DbProfiles.pgStandbyHost.isNotEmpty && !AuthService.instance.usingStandby) {
+        AuthService.instance.tryStandby();
+      }
     } finally {
       syncing = false;
       notifyListeners();

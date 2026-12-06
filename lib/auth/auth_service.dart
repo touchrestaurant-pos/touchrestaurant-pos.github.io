@@ -45,7 +45,7 @@ class AuthService extends ChangeNotifier {
     }
     try {
       final pg = await PgClient.connect(
-        host: DbProfiles.pgHost,
+        host: usingStandby ? DbProfiles.pgStandbyHost : DbProfiles.pgHost,
         port: DbProfiles.pgPort,
         database: DbProfiles.pgDatabase,
         username: DbProfiles.pgUsername,
@@ -59,7 +59,47 @@ class AuthService extends ChangeNotifier {
       return null;
     } catch (e) {
       lastConnectError = _friendlyPgError(e);
+      if (!usingStandby && await tryStandby()) return null;
       return lastConnectError;
+    }
+  }
+
+  /// Running on the standby server (the main server failed and the standby was switched on).
+  bool get usingStandby => _usingStandby;
+  bool _usingStandby = false;
+
+  /// The main server cannot be reached: use the standby server, but only if it has been switched
+  /// on as the main server (promoted). A standby still copying from the main is read-only and is
+  /// never used, so two servers can never both take sales.
+  Future<bool> tryStandby() async {
+    final host = DbProfiles.pgStandbyHost;
+    if (host.isEmpty || _usingStandby) return false;
+    try {
+      final pg = await PgClient.connect(
+        host: host,
+        port: DbProfiles.pgPort,
+        database: DbProfiles.pgDatabase,
+        username: DbProfiles.pgUsername,
+        password: DbProfiles.pgPassword,
+      ).timeout(const Duration(seconds: 8));
+      final rows = await pg.query('select pg_is_in_recovery() as standby');
+      if (rows.isNotEmpty && rows.first['standby'] == true) {
+        await pg.close();
+        lastConnectError = '$lastConnectError The standby server ($host) is ready but has not been switched on as the main server.';
+        return false;
+      }
+      try {
+        await pgClient?.close();
+      } catch (_) {}
+      _usingStandby = true;
+      pgClient = pg;
+      if (_localUserId != null) await pg.setCurrentUser(_localUserId);
+      lastConnectError = null;
+      await LocalSchema.ensure(pg);
+      onPgConnected?.call(pg);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

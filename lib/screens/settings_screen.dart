@@ -21,6 +21,7 @@ import '../widgets/brand_mark.dart';
 import 'admin_tools.dart';
 import 'setup_wizard.dart';
 import '../license/license_tab.dart';
+import '../platform/app_updater.dart';
 import 'health_tab.dart';
 import '../modules/floor_plan_editor.dart';
 
@@ -732,7 +733,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Tab(icon: Icon(Icons.point_of_sale_outlined), text: 'This till & screens'),
             Tab(icon: Icon(Icons.extension_outlined), text: 'Modules'),
             Tab(icon: Icon(Icons.table_restaurant_outlined), text: 'Floor plan'),
-            Tab(icon: Icon(Icons.verified_user_outlined), text: 'Licence & tills'),
+            Tab(icon: Icon(Icons.verified_user_outlined), text: 'Licence, tills & updates'),
             Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Health & support'),
             Tab(icon: Icon(Icons.backup_outlined), text: 'Backups & tools'),
           ],
@@ -776,7 +777,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             const ModulesTab(),
             const FloorPlanEditor(),
-            page(const [LicenseCard()]),
+            page(const [LicenseCard(), SizedBox(height: 16), UpdatesCard()]),
             page(const [HealthCard()]),
             page(const [
               BackupSettingsCard(),
