@@ -100,7 +100,7 @@ class _LicenseCardState extends State<LicenseCard> {
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Licence', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
+            Text('Licence', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
             const SizedBox(height: 8),
             if (i == null)
               const Text('No licence key on this till.')
@@ -108,7 +108,7 @@ class _LicenseCardState extends State<LicenseCard> {
               Text('Licensed to ${s.customer}', style: const TextStyle(fontWeight: FontWeight.w700)),
               Text('From ${LicenseService.fmt(s.starts)} until ${LicenseService.fmt(s.expires)}'
                   '${s.inGrace ? ' (ended, ${s.graceLeft} days of grace left)' : ' (${s.daysLeft} days left)'}'),
-              Text(s.planText, style: const TextStyle(color: Brand.muted)),
+              Text(s.planText, style: TextStyle(color: Brand.muted)),
               if (i.tills > 0 && s.tillCount != null)
                 Text('${s.tillCount} of ${i.tills} till${i.tills == 1 ? '' : 's'} in use (last 30 days).',
                     style: TextStyle(color: s.tillCount! > i.tills ? Brand.red : Brand.muted, fontWeight: FontWeight.w600)),
@@ -129,7 +129,7 @@ class _LicenseCardState extends State<LicenseCard> {
                   label: const Text('Copy'),
                 ),
             ]),
-            const Text('Send the store code to your supplier for a key that only works in this store. '
+            Text('Send the store code to your supplier for a key that only works in this store. '
                 'A key pasted on any till is shared with every till in the store.',
                 style: TextStyle(color: Brand.muted, fontSize: 12)),
             const SizedBox(height: 12),
@@ -152,7 +152,7 @@ class _LicenseCardState extends State<LicenseCard> {
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Expanded(
+              Expanded(
                 child: Text('Tills in this store', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
               ),
               IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),

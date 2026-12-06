@@ -48,15 +48,15 @@ class _BackupSettingsCardState extends State<BackupSettingsCard> {
             const Text('Automatic nightly backup', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             if (!on)
-              const Text('Switch on "Nightly backup" under Settings > Modules to use this.',
+              Text('Switch on "Nightly backup" under Settings > Modules to use this.',
                   style: TextStyle(color: Brand.muted))
             else if (!b.supported)
-              const Text(
+              Text(
                   'Set this up on the server PC: the Windows PC that has PostgreSQL and the store database. '
                   'Cloud databases are backed up by the cloud provider.',
                   style: TextStyle(color: Brand.muted))
             else ...[
-              const Text(
+              Text(
                   'This PC makes a full copy of the store database every night into the folder below, for example a '
                   'USB stick or a second drive. If the PC is off at that time, the copy is made when RestoPOS opens again. '
                   'No internet is needed.',
@@ -137,7 +137,7 @@ class _BackupSettingsCardState extends State<BackupSettingsCard> {
                 ),
               const Divider(height: 28),
               const Text('Second copy somewhere else', style: TextStyle(fontWeight: FontWeight.w700)),
-              const Text(
+              Text(
                   'A backup on the same PC is lost if the PC is stolen, burns or dies. Choose a OneDrive, Google Drive or '
                   'Dropbox folder (it uploads by itself when the internet is there) or a second USB stick. With a password '
                   'the copy is encrypted, so nobody else can read it - keep the password safe, it is needed to restore.',
@@ -224,7 +224,7 @@ class _BackupSettingsCardState extends State<BackupSettingsCard> {
                 },
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                   'To restore a copy: pgAdmin 4 (installed with PostgreSQL) > right-click the restopos database > Restore.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
 

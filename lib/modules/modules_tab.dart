@@ -102,7 +102,7 @@ class _ModulesTabState extends State<ModulesTab> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                  color: on ? Brand.navy : const Color(0xFFE9EDF5), borderRadius: BorderRadius.circular(10)),
+                  color: on ? Brand.navy : Brand.background, borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, color: on ? Brand.gold : Brand.muted),
             ),
             const SizedBox(width: 14),
@@ -110,7 +110,7 @@ class _ModulesTabState extends State<ModulesTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(text, style: const TextStyle(color: Brand.muted)),
+                Text(text, style: TextStyle(color: Brand.muted)),
                 if (note != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -330,7 +330,7 @@ class _ModulesTabState extends State<ModulesTab> {
   Widget build(BuildContext context) {
     final frac = _fractional;
     return ListView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 24), children: [
-      const Text(
+      Text(
           'Switch on only what this business needs. Each module is off until you switch it on, and switching it off '
           'again just hides it - nothing already saved is deleted. Modules apply to every till and work offline.',
           style: TextStyle(color: Brand.muted)),
@@ -367,7 +367,7 @@ class _ModulesTabState extends State<ModulesTab> {
         text: 'Choose which menu items go to the kitchen. Items such as drinks then stay off the kitchen screen and '
             'kitchen slip, and an order with only those items skips the kitchen.',
         settings: [
-          const Text('Tap a category to keep it off (or on) the kitchen in one go. Single items: Menu > Edit > '
+          Text('Tap a category to keep it off (or on) the kitchen in one go. Single items: Menu > Edit > '
               '"Goes to the kitchen".', style: TextStyle(color: Brand.muted, fontSize: 12)),
           const SizedBox(height: 8),
           _kitchenCategories(),
@@ -408,7 +408,7 @@ class _ModulesTabState extends State<ModulesTab> {
               AutoBackup.instance.supported
                   ? 'Choose the folder and time under Settings > Backups & tools on the server PC.'
                   : 'Set it up on the server PC (the Windows PC with PostgreSQL) under Settings > Backups & tools.',
-              style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              style: TextStyle(color: Brand.muted, fontSize: 12)),
         ],
       ),
       _module(
@@ -486,7 +486,7 @@ class _ModulesTabState extends State<ModulesTab> {
               label: const Text('Cards below zero'),
               onPressed: _cardsBelowZero,
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
                   'If two tills without a connection both let a customer use the same reward, the card goes below zero '

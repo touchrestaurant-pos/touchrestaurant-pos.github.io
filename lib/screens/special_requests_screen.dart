@@ -72,7 +72,7 @@ class SpecialRequestsScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text('Special requests',
                         style: TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
@@ -86,7 +86,7 @@ class SpecialRequestsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                   'These appear as quick buttons when the cashier adds a special request. An extra charge is added to the item price. Link a request to a stock item so stock is right: "Extra cheese" uses cheese, "No onion" saves onion. Cashiers can still type their own note.',
                   style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 16),
@@ -124,7 +124,7 @@ class SpecialRequestsScreen extends StatelessWidget {
                                                     '${LocalStore.row('stock_items', m['stock_item_id'])?['unit'] ?? ''} '
                                                     '${LocalStore.row('stock_items', m['stock_item_id'])?['name'] ?? ''}',
                                             ].join(' · '),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: Brand.muted, fontSize: 12)),
                                       ],
                                     ),

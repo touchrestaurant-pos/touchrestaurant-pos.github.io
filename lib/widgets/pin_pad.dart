@@ -131,9 +131,9 @@ class _PinPadDialogState extends State<_PinPadDialog> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(widget.title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Brand.navy)),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Brand.navy)),
               if (widget.subtitle != null)
-                Text(widget.subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+                Text(widget.subtitle!, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 16),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 for (var i = 0; i < 6; i++)
@@ -164,7 +164,7 @@ class _PinPadDialogState extends State<_PinPadDialog> {
               Row(children: [
                 Expanded(
                     child: _btn(const Icon(Icons.backspace_outlined), _back,
-                        color: const Color(0xFFE9EDF5), fg: Brand.navy)),
+                        color: Brand.background, fg: Brand.navy)),
                 digit('0'),
                 Expanded(child: _btn(const Icon(Icons.arrow_forward), _go, color: Brand.green)),
               ]),
@@ -218,7 +218,7 @@ Future<bool> showSetSignInPinDialog(BuildContext context,
                         'and types the PIN instead of the password. Tell them the PIN; they can change it later from the account menu.'
                     : 'Choose a PIN for this till. Next time, tap your name on the sign-in screen and type the PIN '
                         'instead of your password. Use "Lock till" when you step away.',
-                style: const TextStyle(color: Brand.muted)),
+                style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 10),
             TextField(
                 controller: one,
@@ -287,7 +287,7 @@ class InitialsAvatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: Brand.gold, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: Brand.gold, shape: BoxShape.circle),
         child: Text(initials(name),
             style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: size * 0.38)),
       );

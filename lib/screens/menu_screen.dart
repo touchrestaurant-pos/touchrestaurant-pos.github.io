@@ -93,10 +93,10 @@ class _MenuScreenState extends State<MenuScreen> {
           });
 
         return ListView(padding: const EdgeInsets.all(20), children: [
-          const Text('Menu and recipes',
+          Text('Menu and recipes',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
           const SizedBox(height: 4),
-          const Text(
+          Text(
               'Prices include VAT. A recipe says how much of each ingredient one portion uses, so stock drops correctly when an item is sold.',
               style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 14),
@@ -205,7 +205,7 @@ class _MenuScreenState extends State<MenuScreen> {
               ),
             ),
           ),
-          const Padding(
+          Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
                   'Margin = (price excl. VAT minus ingredient cost) / price excl. VAT. Red is under 55%, amber under 65%. Long-press a category chip to rename it.',
@@ -233,7 +233,7 @@ class _MenuScreenState extends State<MenuScreen> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              Text(l, style: TextStyle(color: Brand.muted, fontSize: 12)),
               Text(v, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
             ]),
           ),
@@ -260,7 +260,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
                 ]),
                 if ('${p['description'] ?? ''}'.trim().isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('${p['description']}', style: const TextStyle(color: Brand.muted))),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('${p['description']}', style: TextStyle(color: Brand.muted))),
                 Wrap(children: [
                   fact('Category', category.isEmpty ? '-' : category),
                   SizedBox(
@@ -675,7 +675,7 @@ class _RecipeDialogState extends State<_RecipeDialog> {
         width: 560,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            const Text('What one portion uses. Waste % adds trimming or cooking loss (for example 10% for chicken on the bone). Selling the item takes these amounts off stock.',
+            Text('What one portion uses. Waste % adds trimming or cooking loss (for example 10% for chicken on the bone). Selling the item takes these amounts off stock.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 12),
             if (_rows.isEmpty)
@@ -717,7 +717,7 @@ class _RecipeDialogState extends State<_RecipeDialog> {
                     child: Text(
                         money(_rows[i].used * n(_stockItem(_rows[i].itemId)?['avg_cost']).toDouble()),
                         textAlign: TextAlign.right,
-                        style: const TextStyle(color: Brand.muted)),
+                        style: TextStyle(color: Brand.muted)),
                   ),
                   IconButton(onPressed: () => setState(() => _rows.removeAt(i)), icon: const Icon(Icons.close, size: 18)),
                 ]),

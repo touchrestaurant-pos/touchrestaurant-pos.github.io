@@ -274,7 +274,7 @@ class _HeadOfficeSettingsState extends State<HeadOfficeSettings> {
       ]),
       if (_msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_msg!, style: const TextStyle(fontWeight: FontWeight.w700))),
       Text(h.lastUpload == null ? 'Not sent yet from this PC.' : 'Last sent ${h.lastUpload}.'.split('.').first,
-          style: const TextStyle(color: Brand.muted, fontSize: 12)),
+          style: TextStyle(color: Brand.muted, fontSize: 12)),
     ]);
   }
 }
@@ -511,7 +511,7 @@ class _HeadOfficeScreenState extends State<HeadOfficeScreen> {
           ]),
           if (_busy) const LinearProgressIndicator(),
           const SizedBox(height: 12),
-          Text('All stores: ${money(total)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
+          Text('All stores: ${money(total)}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
           Card(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,

@@ -70,7 +70,7 @@ class _StocktakeTabState extends State<StocktakeTab> {
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
-        const Expanded(
+        Expanded(
             child: Text(
                 'Count the stock weekly or monthly. Posting a count corrects the stock levels and shows the variance in Rands.',
                 style: TextStyle(color: Brand.muted))),
@@ -266,7 +266,7 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
                 ]),
               ),
               if (!_posted)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                       'Type what you counted. Counts save as you go, so you can stop and come back. Best done when the shop is closed, so sales do not move the stock while you count.',
@@ -289,7 +289,7 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
                         Padding(
                           padding: const EdgeInsets.only(top: 10, bottom: 4),
                           child: Text('${it?['category'] ?? 'Other'}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
+                              style: TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
                         ),
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -297,7 +297,7 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text('${it?['name'] ?? 'Unknown'}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text('System: ${_q(exp)} ${it?['unit'] ?? ''}', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                              Text('System: ${_q(exp)} ${it?['unit'] ?? ''}', style: TextStyle(color: Brand.muted, fontSize: 12)),
                             ]),
                           ),
                           SizedBox(

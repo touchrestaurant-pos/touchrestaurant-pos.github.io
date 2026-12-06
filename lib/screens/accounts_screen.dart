@@ -192,7 +192,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     subtitle: const Text('They agreed to the terms and to us keeping their details (POPIA). Print the form from the top of the Accounts page.'),
                   ),
                 ],
-                const Text('No interest or fees are charged on accounts.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+                Text('No interest or fees are charged on accounts.', style: TextStyle(color: Brand.muted, fontSize: 12)),
                 if (err != null)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w600))),
               ]),
@@ -292,7 +292,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 onSelectionChanged: (s) => set(() => method = s.first),
               ),
               if (method == 'cash')
-                const Padding(
+                Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Cash goes into the drawer: it is added to the expected cash in the cash-up for today.',
                         style: TextStyle(color: Brand.muted, fontSize: 12))),
@@ -379,7 +379,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 onSelectionChanged: (s) => set(() => method = s.first),
               ),
               if (method == 'cash')
-                const Padding(
+                Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Cash given back comes out of the drawer in today\'s cash-up.', style: TextStyle(color: Brand.muted, fontSize: 12))),
               const SizedBox(height: 10),
@@ -646,7 +646,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text(label, style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
             Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
           ]),
         ),
@@ -664,7 +664,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             Expanded(
               child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text('${a['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                Text('${a['account_no']}', style: const TextStyle(color: Brand.muted)),
+                Text('${a['account_no']}', style: TextStyle(color: Brand.muted)),
                 Chip(
                   label: Text(_statusNames[status] ?? status, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   backgroundColor: _statusColor(status),
@@ -678,7 +678,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: bal > 0.005 ? Brand.navy : Brand.green)),
           ]),
           if ('${a['status_reason'] ?? ''}'.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 4), child: Text('Reason: ${a['status_reason']}', style: const TextStyle(color: Brand.muted))),
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text('Reason: ${a['status_reason']}', style: TextStyle(color: Brand.muted))),
           const SizedBox(height: 6),
           if (bal < -0.005)
             Padding(
@@ -696,7 +696,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                   '0-30 ${money(n(a['current']))} · 31-60 ${money(n(a['d31']))} · 61-90 ${money(n(a['d61']))} · 90+ ${money(n(a['d90']))}',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
             ),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, children: [

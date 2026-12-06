@@ -11,6 +11,7 @@ import 'data/db_profiles.dart';
 import 'data/local_store.dart';
 import 'data/media_store.dart';
 import 'data/pg_client.dart';
+import 'data/repo.dart';
 import 'data/sync_service.dart';
 import 'license/license_screen.dart';
 import 'license/license_service.dart';
@@ -102,6 +103,9 @@ Future<void> main(List<String> args) async {
   if (LocalStore.getMeta('start_full_screen') != false) {
     await WindowMode.instance.set(true, target: 'primary');
   }
+  // The colour theme: from the copy kept on this PC now, then from the company settings as they arrive.
+  AppTheme.instance.loadCache();
+  SyncService.instance.addListener(() => AppTheme.instance.syncFrom(companyRow()));
   runApp(const PosApp());
   CustomerDisplay.instance.startIfEnabled();
 }
@@ -153,6 +157,13 @@ class PosApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppTheme.instance,
+      builder: (context, _) => _app(),
+    );
+  }
+
+  Widget _app() {
     return MaterialApp(
       title: 'RestoPOS',
       navigatorKey: appNavigator,
@@ -190,16 +201,16 @@ class _OtherTabScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.tab, color: Brand.gold, size: 56),
+            Icon(Icons.tab, color: Brand.gold, size: 56),
             const SizedBox(height: 16),
             const Text('RestoPOS is open in another tab',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            const Text(
+            Text(
                 'Use one tab per device so orders and offline changes are not mixed up. Close this tab, or use it here instead.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFFB8C3DE))),
+                style: TextStyle(color: Brand.line)),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () {

@@ -117,7 +117,7 @@ class _DeliverySettingsState extends State<DeliverySettings> {
         ),
       ]),
       if (_msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_msg!, style: const TextStyle(fontWeight: FontWeight.w700))),
-      const Text('Leave a price empty to use the normal menu price for that app.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+      Text('Leave a price empty to use the normal menu price for that app.', style: TextStyle(color: Brand.muted, fontSize: 12)),
     ]);
   }
 }
@@ -231,7 +231,7 @@ class _ChannelPricesScreenState extends State<ChannelPricesScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: Row(children: [
                         Expanded(child: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                        SizedBox(width: 90, child: Text(money(n(p['price'])), style: const TextStyle(color: Brand.muted))),
+                        SizedBox(width: 90, child: Text(money(n(p['price'])), style: TextStyle(color: Brand.muted))),
                         for (final ch in channels)
                           Padding(
                             padding: const EdgeInsets.only(left: 8),

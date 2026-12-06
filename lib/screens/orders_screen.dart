@@ -142,13 +142,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
             label: Text(label), selected: _filter == k, onSelected: (_) => setState(() => _filter = k));
 
         return ListView(padding: const EdgeInsets.all(20), children: [
-          const Text('Orders', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
+          Text('Orders', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
           const SizedBox(height: 4),
           Text(
               fromServer
                   ? 'Orders from ${_d(_from!)} to ${_d(_to!)} (up to 500). Tap an order to see its receipt.'
                   : 'The last 2 days. Choose dates to look up older orders. Tap an order to see its receipt.',
-              style: const TextStyle(color: Brand.muted)),
+              style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             SizedBox(
@@ -188,7 +188,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ListTile(
                         onTap: () => showReceiptDialog(context, o['id'] as String,
                             data: fromServer ? ReceiptData.fromServer(o) : null),
-                        leading: const Icon(Icons.receipt_long, color: Brand.navy),
+                        leading: Icon(Icons.receipt_long, color: Brand.navy),
                         title: Text(
                             '#${o['order_ref']} · ${money(n(o['total']))}'
                             '${o['invoice_no'] != null ? ' · INV-${'${o['invoice_no']}'.padLeft(6, '0')}' : ''}',

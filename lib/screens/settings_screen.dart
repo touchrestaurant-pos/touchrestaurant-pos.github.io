@@ -16,6 +16,7 @@ import '../receipt/receipt_service.dart';
 import '../app_version.dart';
 import '../theme.dart';
 import 'settings_customer_display.dart';
+import 'theme_card.dart';
 import 'settings_pictures.dart';
 import '../widgets/brand_mark.dart';
 import 'admin_tools.dart';
@@ -331,7 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final st = ReceiptStyle.of({'receipt_style': _style});
     Widget section(String title, List<Widget> kids, {bool open = false}) => Card(
           margin: const EdgeInsets.only(bottom: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Brand.border)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Brand.border)),
           elevation: 0,
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -389,7 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           chip('Company reg. no.', st.showReg, 'show_reg'),
         ]),
         const SizedBox(height: 4),
-        const Text('On a tax invoice (VAT number showing) the VAT number, address, date and VAT lines always print, whatever is ticked here, because the law requires them.',
+        Text('On a tax invoice (VAT number showing) the VAT number, address, date and VAT lines always print, whatever is ticked here, because the law requires them.',
             style: TextStyle(color: Brand.muted, fontSize: 12)),
         const SizedBox(height: 12),
         _tagEditor(_headerCtl, 'Message above the business name (optional)', 'For example [b][big]Welcome to our shop',
@@ -466,12 +467,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Editor on the left, a live slip on the right that stays in view while you scroll the editor.
   Widget _designer() {
     final preview = Container(
-      decoration: BoxDecoration(color: const Color(0xFFEEF2FB), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: Brand.tint, borderRadius: BorderRadius.circular(12)),
       padding: const EdgeInsets.all(14),
       child: Column(children: [
         const Text('Live preview', style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        const Text('A sample sale. This is how the slip prints.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+        Text('A sample sale. This is how the slip prints.', style: TextStyle(color: Brand.muted, fontSize: 12)),
         const SizedBox(height: 10),
         Expanded(
           child: SingleChildScrollView(
@@ -489,7 +490,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save changes')),
           ]),
           const SizedBox(height: 2),
-          const Text('Change anything on the left and the slip on the right updates straight away. Press Save changes to use it on every device.',
+          Text('Change anything on the left and the slip on the right updates straight away. Press Save changes to use it on every device.',
               style: TextStyle(color: Brand.muted, fontSize: 12)),
           const SizedBox(height: 12),
           LayoutBuilder(builder: (context, box) {
@@ -536,7 +537,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       const Text('Company logo',
                           style: TextStyle(fontWeight: FontWeight.w700)),
-                      const Text('PNG, JPG or WEBP, square, under 2 MB.',
+                      Text('PNG, JPG or WEBP, square, under 2 MB.',
                           style: TextStyle(color: Brand.muted, fontSize: 12)),
                       const SizedBox(height: 8),
                       Wrap(
@@ -599,7 +600,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 14),
                   _field('address', 'Address'),
                   const SizedBox(height: 14),
-                  const Text('Receipt wording, layout and preview are in the Receipt designer below.',
+                  Text('Receipt wording, layout and preview are in the Receipt designer below.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
                 ],
               );
@@ -682,7 +683,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ]),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                   'Paid orders get a sequential invoice number from the server (for example INV-000123). With a VAT number above, receipts are headed TAX INVOICE.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
@@ -699,7 +700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('Settings',
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
                 ),
@@ -711,10 +712,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 4),
-            const Text('Company details, receipts, this till, optional modules and backups.',
+            Text('Company details, receipts, this till, optional modules and backups.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 2),
-            const SelectableText('RestoPOS version $appVersion · built $appBuildDate',
+            SelectableText('RestoPOS version $appVersion · built $appBuildDate',
                 style: TextStyle(color: Brand.muted, fontSize: 12)),
             if (_message != null) ...[
               const SizedBox(height: 8),
@@ -755,6 +756,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
                 return Column(children: [details, const SizedBox(height: 16), payments]);
               }),
+              const SizedBox(height: 16),
+              const ThemeCard(),
               const SizedBox(height: 16),
               tillCard,
               const SizedBox(height: 16),

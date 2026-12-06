@@ -437,7 +437,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
                   child: Text('Not included (no pay per hour set): ${noRate.join(', ')}.',
                       style: const TextStyle(color: Brand.red)),
                 ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text('Shifts still open are not included.', style: TextStyle(color: Brand.muted, fontSize: 12)),
               ),
@@ -455,7 +455,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
               ),
               const SizedBox(height: 6),
               Text('Dated ${_d(_to)}. It shows under Finance > Expenses as Wages.',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
           ),
           actions: [
@@ -649,7 +649,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
       ),
       if (staffWithoutShifts.isNotEmpty) ...[
         const SizedBox(height: 16),
-        const Text('Pay per hour for staff with no shifts in these dates',
+        Text('Pay per hour for staff with no shifts in these dates',
             style: TextStyle(fontWeight: FontWeight.w700, color: Brand.navy)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -661,7 +661,7 @@ class _StaffHoursViewState extends State<StaffHoursView> {
         ]),
       ],
       const SizedBox(height: 12),
-      const Text(
+      Text(
           'Staff clock in and out with the button at the top of the screen. Hours are counted from clock-in to clock-out; '
           'an open shift counts up to now. Corrections are kept with the shift.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
@@ -678,8 +678,8 @@ class _Stat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE3E7F0))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Brand.navy)),
+          Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Brand.navy)),
         ]),
       );
 }

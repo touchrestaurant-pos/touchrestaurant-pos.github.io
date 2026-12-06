@@ -293,7 +293,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         actions: [
           TextButton(
             onPressed: _saving ? null : _later,
-            child: const Text('Set up later', style: TextStyle(color: Brand.gold)),
+            child: Text('Set up later', style: TextStyle(color: Brand.gold)),
           ),
         ],
       ),
@@ -319,7 +319,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: Row(children: [
-              Text('Step ${_step + 1} of ${_titles.length}', style: const TextStyle(color: Brand.muted)),
+              Text('Step ${_step + 1} of ${_titles.length}', style: TextStyle(color: Brand.muted)),
               const Spacer(),
               if (_step > 0) OutlinedButton(onPressed: _saving ? null : _back, child: const Text('Back')),
               const SizedBox(width: 12),
@@ -347,7 +347,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
 
   Widget _p(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Text(text, style: const TextStyle(color: Brand.muted, height: 1.4)),
+        child: Text(text, style: TextStyle(color: Brand.muted, height: 1.4)),
       );
 
   Widget _field(TextEditingController c, String label, {String? hint, int lines = 1, TextInputType? type}) => Padding(
@@ -410,7 +410,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
               height: 120,
               decoration: BoxDecoration(border: Border.all(color: Brand.border), borderRadius: BorderRadius.circular(12)),
               child: _logo == null
-                  ? const Icon(Icons.image_outlined, size: 48, color: Brand.muted)
+                  ? Icon(Icons.image_outlined, size: 48, color: Brand.muted)
                   : Builder(builder: (_) {
                       final bytes = LogoStore.bytesOf(_logo!);
                       return bytes != null
@@ -507,7 +507,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   Widget _summary(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 120, child: Text(label, style: const TextStyle(color: Brand.muted))),
+          SizedBox(width: 120, child: Text(label, style: TextStyle(color: Brand.muted))),
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600))),
         ]),
       );

@@ -220,7 +220,7 @@ class _FloorPlanEditorState extends State<FloorPlanEditor> {
                 child: const Text('Save'),
               ),
             ]),
-            const Text('A table open longer than this gets a red border and an alarm clock.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+            Text('A table open longer than this gets a red border and an alarm clock.', style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       ),
@@ -234,7 +234,7 @@ class _FloorPlanEditorState extends State<FloorPlanEditor> {
               if (_dirty) TextButton(onPressed: () => setState(_load), child: const Text('Undo changes')),
               FilledButton.icon(onPressed: _dirty ? _save : null, icon: const Icon(Icons.save), label: const Text('Save floor plan')),
             ]),
-            const Text('Drag tables into place. Tap a table to change its number, seats, shape or usual waiter.',
+            Text('Drag tables into place. Tap a table to change its number, seats, shape or usual waiter.',
                 style: TextStyle(color: Brand.muted)),
             if (_msg != null)
               Padding(

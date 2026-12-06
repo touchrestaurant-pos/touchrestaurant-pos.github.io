@@ -297,7 +297,7 @@ class _AdminToolsState extends State<AdminTools> {
           ),
         ]),
         if (kIsWeb)
-          const Text(
+          Text(
               'In a browser the print window always opens. For one-click printing use the Windows or Android app, '
               'or start Chrome with the --kiosk-printing option on the till computer.',
               style: TextStyle(color: Brand.muted, fontSize: 12))
@@ -319,10 +319,10 @@ class _AdminToolsState extends State<AdminTools> {
                   child: const Text('Forget')),
           ]),
         const SizedBox(height: 4),
-        Text('App version ${AppConfig.appVersion}', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+        Text('App version ${AppConfig.appVersion}', style: TextStyle(color: Brand.muted, fontSize: 12)),
       ]),
       card('Backups and test data', [
-        const Text(
+        Text(
             'This saves a copy of your data to a file. Do it every week and before big changes, and keep the file on a USB stick or cloud drive. The server PC also has a full Backup-Database tool.',
             style: TextStyle(color: Brand.muted)),
         const SizedBox(height: 8),
@@ -348,7 +348,7 @@ class _AdminToolsState extends State<AdminTools> {
         if (_status != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_status!)),
       ]),
       card('Change history', [
-        const Text('Who changed prices, recipes, stock, staff and settings; who took money out of a till, did refunds and cash-ups, received stock, and which manager approved what.',
+        Text('Who changed prices, recipes, stock, staff and settings; who took money out of a till, did refunds and cash-ups, received stock, and which manager approved what.',
             style: TextStyle(color: Brand.muted)),
         const SizedBox(height: 8),
         Row(children: [
@@ -378,7 +378,7 @@ class _AdminToolsState extends State<AdminTools> {
             ),
       ]),
       card('Problems reported by the app', [
-        const Text('Errors from every till, so problems can be fixed even when nobody reports them.',
+        Text('Errors from every till, so problems can be fixed even when nobody reports them.',
             style: TextStyle(color: Brand.muted)),
         const SizedBox(height: 8),
         if (!_errorsLoaded)
@@ -435,7 +435,7 @@ class _DrawerRowState extends State<_DrawerRow> {
             child: const Text('Test'),
           ),
       ]),
-      const Padding(
+      Padding(
         padding: EdgeInsets.only(bottom: 8),
         child: Text(
           'For a drawer plugged into the slip printer. It opens when cash is taken, with no internet needed. '

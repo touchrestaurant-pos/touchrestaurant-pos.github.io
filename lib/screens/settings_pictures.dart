@@ -104,7 +104,7 @@ class _PicturesSettingsCardState extends State<PicturesSettingsCard> {
               ),
               const Divider(height: 24),
               const Text('Sign-in screen pictures', style: TextStyle(fontWeight: FontWeight.w700)),
-              const Text(
+              Text(
                   'Shown behind the sign-in panel when nobody is signed in or the till is locked. '
                   'With more than one, they take turns.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
@@ -116,12 +116,12 @@ class _PicturesSettingsCardState extends State<PicturesSettingsCard> {
                       width: 160,
                       height: 90,
                       decoration: BoxDecoration(
-                          color: const Color(0xFFF2F4F9),
+                          color: Brand.tint,
                           border: Border.all(color: Brand.border),
                           borderRadius: BorderRadius.circular(8)),
                       clipBehavior: Clip.antiAlias,
                       child: store.bytes('${m['id']}') == null
-                          ? const Center(child: Text('Loading...', style: TextStyle(color: Brand.muted)))
+                          ? Center(child: Text('Loading...', style: TextStyle(color: Brand.muted)))
                           : Image.memory(store.bytes('${m['id']}')!, fit: BoxFit.cover, cacheWidth: 320),
                     ),
                     Positioned(
@@ -161,7 +161,7 @@ class _PicturesSettingsCardState extends State<PicturesSettingsCard> {
                   onChanged: (v) => _setting('wallpaper_seconds', v ?? 8),
                 ),
               ]),
-              const Text('Wide pictures (landscape) fill the screen best.',
+              Text('Wide pictures (landscape) fill the screen best.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
               if (_msg != null) ...[
                 const SizedBox(height: 8),

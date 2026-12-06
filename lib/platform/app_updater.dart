@@ -236,11 +236,11 @@ class UpdatesCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('App updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
+            Text('App updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
             const SizedBox(height: 6),
             Text('This till runs version $appVersion (built $appBuildDate).'),
             const SizedBox(height: 6),
-            const Text('Load the update zip once (from a USB stick or a download) on any PC. It is kept in the store database, '
+            Text('Load the update zip once (from a USB stick or a download) on any PC. It is kept in the store database, '
                 'so every till shows "Update ready" and installs it with one tap - no internet needed. Update the server PC '
                 'first, then the tills the same day. Each till keeps the version it replaced, to go back if needed.',
                 style: TextStyle(color: Brand.muted)),
@@ -292,7 +292,7 @@ class UpdatesCard extends StatelessWidget {
             if (u.lastError != null && u.available == null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('Could not check: ${u.lastError}'.split('\n').first, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                child: Text('Could not check: ${u.lastError}'.split('\n').first, style: TextStyle(color: Brand.muted, fontSize: 12)),
               ),
           ]),
         ),

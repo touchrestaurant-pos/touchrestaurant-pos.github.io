@@ -340,7 +340,7 @@ class MenuExtras {
           TextField(controller: name, decoration: const InputDecoration(labelText: 'For (name, optional)')),
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Cell (optional)')),
           const SizedBox(height: 8),
-          Text(months > 0 ? 'Valid for $months months.' : 'Does not expire.', style: const TextStyle(color: Brand.muted)),
+          Text(months > 0 ? 'Valid for $months months.' : 'Does not expire.', style: TextStyle(color: Brand.muted)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),

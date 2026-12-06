@@ -154,7 +154,7 @@ class _ComboEditorState extends State<ComboEditor> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text('When ${widget.product['name']} (${money(n(widget.product['price']))}) is tapped on the till, the cashier picks '
             'one item from each group below. The chosen items go to the kitchen and take their own stock; the customer '
-            'pays the meal price plus any extra charge.', style: const TextStyle(color: Brand.muted)),
+            'pays the meal price plus any extra charge.', style: TextStyle(color: Brand.muted)),
         if (groups.isEmpty) const Padding(padding: EdgeInsets.only(top: 24), child: Text('No groups yet. Add "Choose a side" and "Choose a drink", for example.')),
         for (final g in groups)
           Card(
@@ -344,7 +344,7 @@ class _PriceRulesScreenState extends State<PriceRulesScreen> {
       appBar: AppBar(title: const Text('Time-based prices (happy hour)')),
       floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Prices change by themselves on the days and times set. The cheapest matching price is used; delivery app '
+        Text('Prices change by themselves on the days and times set. The cheapest matching price is used; delivery app '
             'orders keep their own prices. Works without internet (the till\'s own clock).', style: TextStyle(color: Brand.muted)),
         for (final r in rules)
           Card(

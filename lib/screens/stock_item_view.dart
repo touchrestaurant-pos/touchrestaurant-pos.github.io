@@ -184,7 +184,7 @@ class _ViewState extends State<_View> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              Text(l, style: TextStyle(color: Brand.muted, fontSize: 12)),
               Text(v, style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
           ),
@@ -221,7 +221,7 @@ class _ViewState extends State<_View> {
         if (_usedIn().isNotEmpty) ...[
           const SizedBox(height: 4),
           const Text('Used in', style: TextStyle(fontWeight: FontWeight.w700)),
-          Text(_usedIn().join(' · '), style: const TextStyle(color: Brand.muted, fontSize: 12), maxLines: 3, overflow: TextOverflow.ellipsis),
+          Text(_usedIn().join(' · '), style: TextStyle(color: Brand.muted, fontSize: 12), maxLines: 3, overflow: TextOverflow.ellipsis),
         ],
         const Divider(height: 24),
         Row(children: [
@@ -265,7 +265,7 @@ class _ViewState extends State<_View> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
                 'In ${_q(totalIn)} $unit · out ${_q(-totalOut)} $unit · net ${_q(totalIn + totalOut)} $unit · ${shown.length} movements${_moves.length >= 3000 ? ' · latest 3000 only' : ''}',
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
           ),
         const SizedBox(height: 6),
         Builder(

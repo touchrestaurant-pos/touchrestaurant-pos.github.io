@@ -192,7 +192,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
           floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('Booking')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
-              const Expanded(child: Text('Bookings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy))),
+              Expanded(child: Text('Bookings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy))),
               IconButton(onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))), icon: const Icon(Icons.chevron_left)),
               TextButton(
                 onPressed: () async {
@@ -203,7 +203,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
               ),
               IconButton(onPressed: () => setState(() => _day = _day.add(const Duration(days: 1))), icon: const Icon(Icons.chevron_right)),
             ]),
-            Text('${booked.length} booking${booked.length == 1 ? '' : 's'} · $covers guests', style: const TextStyle(color: Brand.muted)),
+            Text('${booked.length} booking${booked.length == 1 ? '' : 's'} · $covers guests', style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 8),
             if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No bookings for this day.')),
             for (final r in list)

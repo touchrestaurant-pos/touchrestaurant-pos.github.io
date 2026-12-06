@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-const chartColors = [
-  Color(0xFF1A2F6C),
-  Color(0xFFE8A900),
+List<Color> get chartColors => [
+  Brand.navy,
+  Brand.gold,
   Color(0xFF2C7BE5),
   Color(0xFF1E7A4A),
   Color(0xFFC8283A),
@@ -39,7 +39,7 @@ Widget _chartCard(String title, Widget child, {String? note, Widget? action}) =>
             if (note != null)
               Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(note, style: const TextStyle(color: Brand.muted, fontSize: 12))),
+                  child: Text(note, style: TextStyle(color: Brand.muted, fontSize: 12))),
             const SizedBox(height: 12),
             child,
           ],
@@ -52,7 +52,7 @@ Widget _selected(String? text, {String hint = 'Tap a bar for details.'}) => Cont
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-          color: const Color(0xFFF3F5FA), borderRadius: BorderRadius.circular(8)),
+          color: Brand.tint, borderRadius: BorderRadius.circular(8)),
       child: Text(text ?? hint,
           style: TextStyle(
               color: text == null ? Brand.muted : Brand.navy,
@@ -92,25 +92,25 @@ Widget _fitChart(List<ChartPoint> pts, double minPerPoint, Widget Function(int l
               padding: const EdgeInsets.only(bottom: 12),
               child: chart),
         ),
-        const Text('Drag sideways to see the rest.', style: TextStyle(color: Brand.muted, fontSize: 11)),
+        Text('Drag sideways to see the rest.', style: TextStyle(color: Brand.muted, fontSize: 11)),
       ]);
     });
 
 /// Vertical bars. Hover or tap for the value, tap to pin the details underneath.
 class BarCard extends StatefulWidget {
-  const BarCard({
+  BarCard({
     super.key,
     required this.title,
     required this.points,
     required this.format,
     this.note,
-    this.color = Brand.navy,
+    this.color,
   });
   final String title;
   final List<ChartPoint> points;
   final String Function(double) format;
   final String? note;
-  final Color color;
+  final Color? color;
 
   @override
   State<BarCard> createState() => _BarCardState();
@@ -123,7 +123,7 @@ class _BarCardState extends State<BarCard> {
   Widget build(BuildContext context) {
     final pts = widget.points;
     if (pts.isEmpty) {
-      return _chartCard(widget.title, const Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
+      return _chartCard(widget.title, Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
           note: widget.note);
     }
     final maxV = pts.map((p) => p.value).reduce((a, b) => a > b ? a : b);
@@ -140,7 +140,7 @@ class _BarCardState extends State<BarCard> {
             maxY: maxV <= 0 ? 1 : maxV * 1.15,
             gridData: FlGridData(
                 drawVerticalLine: false,
-                getDrawingHorizontalLine: (_) => const FlLine(color: Color(0xFFE3E8F2), strokeWidth: 1)),
+                getDrawingHorizontalLine: (_) => FlLine(color: Brand.border, strokeWidth: 1)),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -152,7 +152,7 @@ class _BarCardState extends State<BarCard> {
                       // The odd top and bottom edge values are left out so they never crowd the round ones.
                       getTitlesWidget: (v, meta) => (v == meta.max || v == meta.min) && v != 0
                           ? const SizedBox()
-                          : Text(_short(v), style: const TextStyle(fontSize: 11, color: Brand.muted)))),
+                          : Text(_short(v), style: TextStyle(fontSize: 11, color: Brand.muted)))),
               bottomTitles: AxisTitles(
                   sideTitles: SideTitles(
                       showTitles: true,
@@ -163,7 +163,7 @@ class _BarCardState extends State<BarCard> {
                         return Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(pts[i].label,
-                                style: const TextStyle(fontSize: 11, color: Brand.muted)));
+                                style: TextStyle(fontSize: 11, color: Brand.muted)));
                       })),
             ),
             barTouchData: BarTouchData(
@@ -186,7 +186,7 @@ class _BarCardState extends State<BarCard> {
                   BarChartRodData(
                     toY: pts[i].value,
                     width: pts.length > 20 ? 12 : 18,
-                    color: _sel == i ? Brand.gold : widget.color,
+                    color: _sel == i ? Brand.gold : (widget.color ?? Brand.navy),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
                   )
                 ]),
@@ -230,7 +230,7 @@ class _LineCardState extends State<LineCard> {
       return _chartCard(
           widget.title,
           Text(pts.isEmpty ? 'Nothing to chart for this period.' : 'Choose a longer period to see a trend.',
-              style: const TextStyle(color: Brand.muted)),
+              style: TextStyle(color: Brand.muted)),
           note: widget.note);
     }
     final maxV = pts.map((p) => p.value).reduce((a, b) => a > b ? a : b);
@@ -248,7 +248,7 @@ class _LineCardState extends State<LineCard> {
             clipData: const FlClipData.all(),
             gridData: FlGridData(
                 drawVerticalLine: false,
-                getDrawingHorizontalLine: (_) => const FlLine(color: Color(0xFFE3E8F2), strokeWidth: 1)),
+                getDrawingHorizontalLine: (_) => FlLine(color: Brand.border, strokeWidth: 1)),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -260,7 +260,7 @@ class _LineCardState extends State<LineCard> {
                       // The odd top and bottom edge values are left out so they never crowd the round ones.
                       getTitlesWidget: (v, meta) => (v == meta.max || v == meta.min) && v != 0
                           ? const SizedBox()
-                          : Text(_short(v), style: const TextStyle(fontSize: 11, color: Brand.muted)))),
+                          : Text(_short(v), style: TextStyle(fontSize: 11, color: Brand.muted)))),
               bottomTitles: AxisTitles(
                   sideTitles: SideTitles(
                       showTitles: true,
@@ -274,7 +274,7 @@ class _LineCardState extends State<LineCard> {
                         return Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(pts[i].label,
-                                style: const TextStyle(fontSize: 11, color: Brand.muted)));
+                                style: TextStyle(fontSize: 11, color: Brand.muted)));
                       })),
             ),
             lineTouchData: LineTouchData(
@@ -349,7 +349,7 @@ class _PieCardState extends State<PieCard> {
   Widget build(BuildContext context) {
     final data = widget.slices.where((s) => s.value > 0).toList();
     if (data.isEmpty) {
-      return _chartCard(widget.title, const Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
+      return _chartCard(widget.title, Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
           note: widget.note);
     }
     final total = data.fold<double>(0.0, (s, p) => s + p.value);
@@ -384,12 +384,12 @@ class _PieCardState extends State<PieCard> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: Brand.muted)),
+                style: TextStyle(fontSize: 11, color: Brand.muted)),
             Text(widget.format(sel?.value ?? total),
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Brand.navy)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Brand.navy)),
             if (sel != null)
               Text('${(sel.value / total * 100).toStringAsFixed(1)}%',
-                  style: const TextStyle(fontSize: 11, color: Brand.muted)),
+                  style: TextStyle(fontSize: 11, color: Brand.muted)),
           ]),
         ),
       ]),
@@ -401,7 +401,7 @@ class _PieCardState extends State<PieCard> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
             decoration: BoxDecoration(
-                color: _sel == i ? const Color(0xFFF3F5FA) : null,
+                color: _sel == i ? Brand.tint : null,
                 borderRadius: BorderRadius.circular(6)),
             child: Row(children: [
               Container(
@@ -418,7 +418,7 @@ class _PieCardState extends State<PieCard> {
                   width: 52,
                   child: Text('${(data[i].value / total * 100).toStringAsFixed(1)}%',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(color: Brand.muted, fontSize: 12))),
+                      style: TextStyle(color: Brand.muted, fontSize: 12))),
             ]),
           ),
         ),
@@ -469,7 +469,7 @@ class _RankedBarsState extends State<RankedBars> {
   Widget build(BuildContext context) {
     final pts = widget.points;
     if (pts.isEmpty) {
-      return _chartCard(widget.title, const Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
+      return _chartCard(widget.title, Text('Nothing to chart for this period.', style: TextStyle(color: Brand.muted)),
           note: widget.note, action: widget.action);
     }
     final maxV = pts.map((p) => p.value.abs()).reduce((a, b) => a > b ? a : b);
@@ -500,7 +500,7 @@ class _RankedBarsState extends State<RankedBars> {
                       Container(
                           height: 22,
                           decoration: BoxDecoration(
-                              color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(6))),
+                              color: Brand.tint, borderRadius: BorderRadius.circular(6))),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         height: 22,
@@ -545,12 +545,12 @@ const chartStyleNames = {
 
 /// Drop-in for BarCard that follows the chosen graph style.
 class AdaptiveBars extends StatelessWidget {
-  const AdaptiveBars({super.key, required this.title, required this.points, required this.format, this.note, this.color = Brand.navy});
+  AdaptiveBars({super.key, required this.title, required this.points, required this.format, this.note, this.color});
   final String title;
   final List<ChartPoint> points;
   final String Function(double) format;
   final String? note;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
@@ -607,7 +607,7 @@ class AdaptiveRanked extends StatelessWidget {
 }
 
 Widget _styled(String style, String own, String title, List<ChartPoint> points, String Function(double) format, String? note,
-    {Color color = Brand.navy, Widget? action, Color Function(ChartPoint)? colorFor}) {
+    {Color? color, Widget? action, Color Function(ChartPoint)? colorFor}) {
   final use = (style == 'auto' || !chartStyleNames.containsKey(style)) ? own : style;
   // A pie cannot show negative values, so those keep their own style.
   final negative = points.any((p) => p.value < 0);

@@ -523,7 +523,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Closed ${_closedAt(row['closed_at'])}',
-                    style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                    style: TextStyle(color: Brand.muted, fontSize: 12)),
                 const SizedBox(height: 8),
                 for (final l in lines) _row(l[0], l[1]),
                 if ((liveCash - frozenCash).abs() > 0.005)
@@ -572,7 +572,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
           child: Row(children: [
             SizedBox(
               width: 56,
-              child: Text(label(k), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
+              child: Text(label(k), style: TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
             ),
             SizedBox(
               width: 84,
@@ -587,7 +587,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(_qty(k) == 0 ? '' : money(_qty(k) * _denoms[k]!),
-                  textAlign: TextAlign.right, style: const TextStyle(color: Brand.muted)),
+                  textAlign: TextAlign.right, style: TextStyle(color: Brand.muted)),
             ),
           ]),
         );
@@ -633,7 +633,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
 
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
-        const Expanded(
+        Expanded(
             child: Text('Cash-up',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy))),
         if (!_blind)
@@ -683,7 +683,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
           },
         ),
         Text(_staff == null ? 'Counts every payment and refund on this day.' : 'Only what this person took, for a drawer of their own.',
-            style: const TextStyle(color: Brand.muted)),
+            style: TextStyle(color: Brand.muted)),
       ]),
       const SizedBox(height: 16),
       if (_loading && s == null) const Center(child: CircularProgressIndicator()),
@@ -718,8 +718,8 @@ class _CashUpScreenState extends State<CashUpScreen> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(10)),
-                    child: const Text(
+                    decoration: BoxDecoration(color: Brand.tint, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
                         'Blind count: count everything in the drawer and enter it below. What the drawer should hold, '
                         'and any difference, shows after the count is saved.',
                         style: TextStyle(fontWeight: FontWeight.w600, color: Brand.navy)),
@@ -786,7 +786,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 const Text('Card payments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 if (_blind)
-                  const Text('Enter the total from the card machine\'s end-of-day slip. The till\'s card total shows after the count is saved.',
+                  Text('Enter the total from the card machine\'s end-of-day slip. The till\'s card total shows after the count is saved.',
                       style: TextStyle(color: Brand.muted)),
                 if (!_blind) _row('Card sales', money(n(s['card_sales']))),
                 if (!_blind) _row('Card slips to match', '${s['card_slips']}'),
@@ -835,7 +835,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                   _row('EFT refunds', _minus(n(s['eft_refunds']))),
                   _row('EFT total to match against the bank', money(n(s['eft_sales']) - n(s['eft_refunds'])), bold: true),
                   const SizedBox(height: 8),
-                  const Text('Not in the till drawer. Check these against the bank statement or banking app, using the references on each slip.',
+                  Text('Not in the till drawer. Check these against the bank statement or banking app, using the references on each slip.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
                 ],
               ]),
@@ -862,7 +862,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                 if (!closed)
                   OutlinedButton.icon(onPressed: _addMovement, icon: const Icon(Icons.add), label: const Text('Record')),
               ]),
-              const Text('Cash taken to the safe or bank, petty-cash pay-outs, tips paid to staff, or change added.',
+              Text('Cash taken to the safe or bank, petty-cash pay-outs, tips paid to staff, or change added.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
               if (moves.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Nothing recorded for this day.')),
               for (final m in moves)
@@ -918,7 +918,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                   closed
                       ? 'The figures were frozen at closing. Cash-ups and cash movements for this day are locked.'
                       : 'Do this after the cash-up. It freezes a copy of the day\'s sales, payments, VAT and cash figures, and locks cash-ups and cash movements for the day.',
-                  style: const TextStyle(color: Brand.muted)),
+                  style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 10),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 if (!closed) FilledButton.icon(onPressed: _closeDay, icon: const Icon(Icons.lock), label: const Text('Close the day')),
@@ -1013,7 +1013,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
                   Widget stat(String label, String value, {Color? color}) => Padding(
                         padding: const EdgeInsets.only(right: 22, bottom: 6),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                          Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
                           Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: color)),
                         ]),
                       );
@@ -1029,7 +1029,7 @@ class _CashUpScreenState extends State<CashUpScreen> {
               if (_histCapped)
                 Text('Showing the newest $_histMax. Choose fewer days to see the rest.',
                     style: const TextStyle(color: Brand.amber, fontSize: 12)),
-              const Text('Tap a row to open that day.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+              Text('Tap a row to open that day.', style: TextStyle(color: Brand.muted, fontSize: 12)),
               const SizedBox(height: 8),
               if (_history.isNotEmpty)
               SingleChildScrollView(
@@ -1105,7 +1105,7 @@ class _Head extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text(text, style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
+          child: Text(text, style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
         ),
       );
 }

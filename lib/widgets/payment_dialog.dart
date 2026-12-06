@@ -230,13 +230,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text('Already paid ${money(widget.alreadyPaid)}',
-                      style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
                 ),
               // Result first, so it is always in view.
               if (r.error != null)
                 _box(const Color(0xFFFDE7EA), Brand.red, r.error!, null)
               else if (nothing)
-                _box(const Color(0xFFF0F3FA), Brand.navy, 'Enter cash, card, EFT or a mix', null)
+                _box(Brand.tint, Brand.navy, 'Enter cash, card, EFT or a mix', null)
               else if (part)
                 _box(const Color(0xFFFFF4D6), const Color(0xFF7A4B00), 'Balance still to pay', money(r.remaining))
               else if (r.change > 0)
@@ -293,17 +293,17 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text('Charge ${money(_num(_card) + _tipValue)} on the card machine (includes the tip).',
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.navy)),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: Brand.navy)),
                   ),
                 if (_cardModule && _num(_card) > 0) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: Brand.tint, borderRadius: BorderRadius.circular(12)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Text('Charge ${money(round2(_num(_card) + _tipValue))} on the $_machine'
                           '${_tipValue > 0 ? ' (includes the ${money(_tipValue)} tip)' : ''}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Brand.navy)),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Brand.navy)),
                       const SizedBox(height: 8),
                       TextField(
                         controller: _slip,
@@ -343,7 +343,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 ],
               ],
               if (_eftOffline)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: Text('EFT needs a connection to the database. Take cash or card, or wait until the till is back online.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
@@ -381,9 +381,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text('Banking details to give the customer:\n$_eftDetails',
-                          style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                          style: TextStyle(fontSize: 12, color: Brand.muted)),
                     ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Only record this once the money has reached the account (check the proof of payment or the banking app).',
                         style: TextStyle(fontSize: 12, color: Brand.muted)),
@@ -412,7 +412,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   itemBuilder: (_) => [
                     for (final p in [2, 3, 4, 5, 6]) PopupMenuItem(value: p, child: Text('Split between $p people')),
                   ],
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     child: Text('Split evenly ▾', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.navy)),
                   ),

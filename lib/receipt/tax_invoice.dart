@@ -26,7 +26,7 @@ Future<void> showFullTaxInvoice(BuildContext context, ReceiptData r) async {
       content: SizedBox(
         width: 420,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('The buyer\'s details as they must appear on the invoice.', style: TextStyle(color: Brand.muted)),
+          Text('The buyer\'s details as they must appear on the invoice.', style: TextStyle(color: Brand.muted)),
           TextField(controller: name, decoration: const InputDecoration(labelText: 'Buyer (business) name *')),
           TextField(controller: address, maxLines: 3, decoration: const InputDecoration(labelText: 'Buyer address *')),
           TextField(controller: vat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Buyer VAT number (if registered)')),

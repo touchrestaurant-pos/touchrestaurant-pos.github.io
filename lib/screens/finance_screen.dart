@@ -35,7 +35,7 @@ class FinanceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
-      child: Column(children: const [
+      child: Column(children: [
         Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Align(
@@ -222,7 +222,7 @@ class _ProfitTabState extends State<_ProfitTab> {
                 _line(n(r['net_profit']) >= 0 ? 'Net profit' : 'Net loss', n(r['net_profit']).abs(),
                     bold: true, color: n(r['net_profit']) >= 0 ? Brand.green : Brand.red),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                     'Cost of food uses each item\'s cost when it was sold. Wages, rent and other costs only count once you capture them under Expenses.',
                     style: TextStyle(color: Brand.muted, fontSize: 12)),
               ]),
@@ -241,8 +241,8 @@ class _ProfitTabState extends State<_ProfitTab> {
                 _line(n(r['vat_payable']) >= 0 ? 'VAT to pay' : 'VAT refund due', n(r['vat_payable']).abs(), bold: true),
                 const SizedBox(height: 8),
                 Text('Stock received in this period: ${money(n(r['purchases_excl']))} excl. VAT.',
-                    style: const TextStyle(color: Brand.muted, fontSize: 12)),
-                const Text(
+                    style: TextStyle(color: Brand.muted, fontSize: 12)),
+                Text(
                     'A working figure to give your accountant, not a VAT return. Input VAT only counts with valid tax invoices from VAT-registered suppliers.',
                     style: TextStyle(color: Brand.muted, fontSize: 12)),
               ]),
@@ -439,7 +439,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
         Text('Total ${money(total)}', style: const TextStyle(fontWeight: FontWeight.w800)),
       ]),
       const SizedBox(height: 4),
-      const Text('Costs that are not stock: wages, rent, electricity and so on. Stock is captured by receiving deliveries.',
+      Text('Costs that are not stock: wages, rent, electricity and so on. Stock is captured by receiving deliveries.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
       const SizedBox(height: 8),
       if (_loading) const LinearProgressIndicator(),
@@ -537,7 +537,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
         IconButton(tooltip: 'Print the creditors list', onPressed: suppliers.isEmpty ? null : () => _printList(suppliers), icon: const Icon(Icons.print_outlined)),
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ]),
-      const Text('Built from posted deliveries (including VAT) minus the payments you record here.',
+      Text('Built from posted deliveries (including VAT) minus the payments you record here.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
       if (overpaid > 0.005)
         Text('Paid ahead to suppliers: ${money(overpaid)} (more paid than delivered; it is not taken off what you owe other suppliers).',

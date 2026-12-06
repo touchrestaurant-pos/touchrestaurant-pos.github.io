@@ -76,9 +76,9 @@ Widget _tile(String label, String value, {String? sub, Color? color}) => SizedBo
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text(label, style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
             Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color ?? Brand.navy)),
-            if (sub != null) Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            if (sub != null) Text(sub, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       ),
@@ -93,7 +93,7 @@ Widget _card(String title, Widget child, {Widget? action, String? note}) => Card
             Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
             if (action != null) action,
           ]),
-          if (note != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(note, style: const TextStyle(color: Brand.muted, fontSize: 12))),
+          if (note != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(note, style: TextStyle(color: Brand.muted, fontSize: 12))),
           const SizedBox(height: 10),
           child,
         ]),
@@ -101,7 +101,7 @@ Widget _card(String title, Widget child, {Widget? action, String? note}) => Card
     );
 
 Widget _table(List<String> cols, List<List<String>> rows, {Set<int> right = const {}, List<String>? total}) {
-  if (rows.isEmpty) return const Text('Nothing to show for this period.', style: TextStyle(color: Brand.muted));
+  if (rows.isEmpty) return Text('Nothing to show for this period.', style: TextStyle(color: Brand.muted));
   DataRow row(List<String> r, {bool bold = false}) => DataRow(cells: [
         for (var i = 0; i < r.length; i++)
           DataCell(Align(

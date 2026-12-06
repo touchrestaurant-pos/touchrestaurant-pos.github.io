@@ -131,13 +131,13 @@ class _AccountPickerState extends State<_AccountPicker> {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFF0F3FA), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: Brand.tint, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${picked['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 Text('${picked['account_no']} · can still be charged ${money(n(picked['available']))}',
-                    style: const TextStyle(color: Brand.muted)),
+                    style: TextStyle(color: Brand.muted)),
               ]),
             ),
             TextButton(onPressed: () => setState(() => _picked = null), child: const Text('Change')),
@@ -166,7 +166,7 @@ class _AccountPickerState extends State<_AccountPicker> {
               labelText: 'Amount on account', prefixText: 'R ', isDense: true, errorText: _problem),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
             'The customer owes this amount and will be sent a statement. The account balance is updated as soon as the sale is saved.',
             style: TextStyle(color: Brand.muted, fontSize: 12)),
       ]);

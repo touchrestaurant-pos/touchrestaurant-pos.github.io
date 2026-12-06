@@ -128,7 +128,7 @@ class _CashierScreenState extends State<CashierScreen> {
         color: Brand.amber,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: const [
+          child: Row(children: [
             Icon(Icons.lock_clock, size: 20, color: Brand.navy),
             SizedBox(width: 8),
             Expanded(
@@ -328,7 +328,7 @@ class _CashierScreenState extends State<CashierScreen> {
               ),
             if ('${p['description'] ?? ''}'.trim().isNotEmpty)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${p['description']}')),
-            const Text('How many?', style: TextStyle(color: Brand.muted)),
+            Text('How many?', style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 10),
             GridView.count(
               shrinkWrap: true,
@@ -979,7 +979,7 @@ class _CashierScreenState extends State<CashierScreen> {
           IconButton(
             tooltip: 'Sell a gift voucher',
             onPressed: _sellVoucher,
-            icon: const Icon(Icons.card_giftcard, color: Brand.navy),
+            icon: Icon(Icons.card_giftcard, color: Brand.navy),
           ),
       ]),
     );
@@ -1057,14 +1057,14 @@ class _CashierScreenState extends State<CashierScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Table $t', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Brand.navy)),
+                Text('Table $t', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Brand.navy)),
                 const Spacer(),
                 if (busy) ...[
                   Text(money(due), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   Text(
                       '${orders.length} order${orders.length == 1 ? '' : 's'}'
                       '${since == null ? '' : ' · ${DateTime.now().difference(since).inMinutes} min'}',
-                      style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                      style: TextStyle(color: Brand.muted, fontSize: 12)),
                 ] else
                   const Text('Free', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700)),
               ]),
@@ -1100,7 +1100,7 @@ class _CashierScreenState extends State<CashierScreen> {
     final grid = products.isEmpty
         ? Center(
             child: Text(searching ? 'No menu item matches "${_search.text.trim()}"' : 'No menu items yet',
-                style: const TextStyle(color: Brand.muted, fontSize: 16)))
+                style: TextStyle(color: Brand.muted, fontSize: 16)))
         : ListenableBuilder(
             listenable: MediaStore.instance,
             builder: (context, _) {
@@ -1305,7 +1305,7 @@ class _CashierScreenState extends State<CashierScreen> {
                             style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFF7A4B00),
                                 backgroundColor: const Color(0xFFFFF4D6),
-                                side: const BorderSide(color: Brand.gold, width: 1.5)),
+                                side: BorderSide(color: Brand.gold, width: 1.5)),
                             onPressed: () => _pickTable(refresh),
                             icon: const Icon(Icons.table_restaurant),
                             label: const Text('Choose a table', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
@@ -1378,8 +1378,8 @@ class _CashierScreenState extends State<CashierScreen> {
         Expanded(
           child: _cart.isEmpty
               ? Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: const [
-                  Icon(Icons.touch_app_outlined, size: 40, color: Color(0xFFB8C3DE)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.touch_app_outlined, size: 40, color: Brand.line),
                   SizedBox(height: 8),
                   Text('Tap items to add them', style: TextStyle(color: Brand.muted, fontSize: 15)),
                   SizedBox(height: 4),
@@ -1461,7 +1461,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                           overflow: TextOverflow.ellipsis),
                                       if (l.qty > 1 || l.extra > 0)
                                         Text('${l.qty} × ${money(l.unitPrice)}',
-                                            style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                                            style: TextStyle(color: Brand.muted, fontSize: 12)),
                                     ]),
                                   ),
                                 ),
@@ -1475,7 +1475,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                 borderRadius: BorderRadius.circular(6),
                                 onTap: () => _editNotes(l, refresh),
                                 child: l.notes.isEmpty
-                                    ? const Padding(
+                                    ? Padding(
                                         padding: EdgeInsets.symmetric(vertical: 6),
                                         child: Text('+ Special request',
                                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.navyLight)),
@@ -1499,8 +1499,8 @@ class _CashierScreenState extends State<CashierScreen> {
         ),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF3F5FA),
+          decoration: BoxDecoration(
+            color: Brand.tint,
             border: Border(top: BorderSide(color: Brand.border)),
           ),
           child: SafeArea(
@@ -1523,7 +1523,7 @@ class _CashierScreenState extends State<CashierScreen> {
                       ),
                     ),
                     if (_discount > 0) ...[
-                      Text('${money(_itemsTotal)}  ', style: const TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough)),
+                      Text('${money(_itemsTotal)}  ', style: TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough)),
                       Text('-${money(_discount)}', style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
                     ],
                   ]),
@@ -1536,7 +1536,7 @@ class _CashierScreenState extends State<CashierScreen> {
                     Text(editing != null ? 'Added (incl. VAT)' : 'Total (incl. VAT)',
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(money(editing != null ? _itemsTotal : t.total),
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Brand.navy)),
+                        style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Brand.navy)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1723,8 +1723,8 @@ class _ProductTile extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
                 child: picture == null
                     ? Container(
-                        color: const Color(0xFFF2F4F9),
-                        child: const Icon(Icons.restaurant, color: Color(0xFFB8C3DE), size: 34))
+                        color: Brand.tint,
+                        child: Icon(Icons.restaurant, color: Brand.line, size: 34))
                     : Opacity(
                         opacity: out ? 0.45 : 1,
                         child: Image.memory(picture!, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 460)),
@@ -1753,7 +1753,7 @@ class _ProductTile extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: Brand.gold, borderRadius: BorderRadius.circular(15)),
                       child: Text('$inCart',
-                          style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w900, fontSize: 15)),
+                          style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w900, fontSize: 15)),
                     ),
                 ],
               ),
@@ -1765,7 +1765,7 @@ class _ProductTile extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: out ? Brand.muted : Brand.navy)),
                   // How many can still be made, small so the name and price stay the focus.
                   if (out)
-                    const _Badge('Out of stock', Brand.muted, Colors.white)
+                    _Badge('Out of stock', Brand.muted, Colors.white)
                   else if (low)
                     _Badge('$left left', const Color(0xFFFBE3A6), const Color(0xFF7A4B00))
                   else if (left < 9000)
@@ -2292,7 +2292,7 @@ class _OrderItemsDialogState extends State<_OrderItemsDialog> {
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (paid > 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 8),
               child: Text('Part of this order is already paid. Remove items only if the total stays above what was paid.',
                   style: TextStyle(color: Brand.muted)),

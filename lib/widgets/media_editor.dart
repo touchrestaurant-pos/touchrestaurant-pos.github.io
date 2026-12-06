@@ -215,12 +215,12 @@ class _MediaEditorState extends State<MediaEditor> {
           width: 88,
           height: 88,
           decoration: BoxDecoration(
-              color: const Color(0xFFF2F4F9),
+              color: Brand.tint,
               border: Border.all(color: Brand.border),
               borderRadius: BorderRadius.circular(10)),
           clipBehavior: Clip.antiAlias,
           child: shown == null
-              ? const Icon(Icons.image_outlined, color: Brand.muted, size: 32)
+              ? Icon(Icons.image_outlined, color: Brand.muted, size: 32)
               : Image.memory(shown, fit: BoxFit.cover, gaplessPlayback: true),
         ),
         const SizedBox(width: 12),
@@ -241,7 +241,7 @@ class _MediaEditorState extends State<MediaEditor> {
             ]),
             const SizedBox(height: 4),
             Text(widget.pictureHint ?? 'JPG or PNG. It is made smaller automatically.',
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       ]),
@@ -251,7 +251,7 @@ class _MediaEditorState extends State<MediaEditor> {
         TextButton.icon(onPressed: _addFiles, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Add file')),
       ]),
       if (existing.isEmpty && d.newFiles.isEmpty)
-        const Text('Spec sheets, supplier documents, allergen info ... (under 5 MB each).',
+        Text('Spec sheets, supplier documents, allergen info ... (under 5 MB each).',
             style: TextStyle(color: Brand.muted, fontSize: 12)),
       for (final m in existing)
         _fileRow(
@@ -269,7 +269,7 @@ class _MediaEditorState extends State<MediaEditor> {
   Widget _fileRow(String name, String sub, {required VoidCallback onOpen, required VoidCallback onRemove}) => ListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.insert_drive_file_outlined, color: Brand.navy),
+        leading: Icon(Icons.insert_drive_file_outlined, color: Brand.navy),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(sub),
         onTap: onOpen,

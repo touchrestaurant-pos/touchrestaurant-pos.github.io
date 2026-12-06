@@ -837,7 +837,7 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(labelText: "Customer's email address")),
             const SizedBox(height: 8),
-            const Text(
+            Text(
                 'This opens your email app with the receipt already written. To attach the PDF as well, press Download PDF and add the file.',
                 style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
@@ -923,7 +923,7 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                       'Still refundable: ${[for (final m in paidBy.keys) '${money(left(m))} ${label(m)}'].join(' · ')}',
-                      style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                      style: TextStyle(color: Brand.muted, fontSize: 12)),
                 ),
               const SizedBox(height: 12),
               TextField(
@@ -962,14 +962,14 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                   onChanged: (_) => set(() {}),
                   decoration: const InputDecoration(labelText: 'Reason (required)')),
               if (r.cancelled)
-                const Padding(
+                Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('This order was cancelled, so its ingredients are already back in stock.',
                         style: TextStyle(color: Brand.muted, fontSize: 12)))
               else if (!whole)
                 // A part refund would put back a share of every ingredient (half a bun),
                 // so stock only goes back when the whole order is refunded.
-                const Padding(
+                Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                         'A part refund does not put stock back. If whole items came back unused, add them with Stock > Adjust.',

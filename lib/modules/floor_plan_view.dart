@@ -114,7 +114,7 @@ class _FloorPlanViewState extends State<FloorPlanView> {
                     onSelected: (_) => setState(() => _area = a),
                   ),
               Text('$busy of ${all.length} tables busy · $guests guests',
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: Brand.navy)),
               for (final e in FloorPlan.stateNames.entries)
                 if ((counts[e.key] ?? 0) > 0)
                   Chip(
@@ -154,7 +154,7 @@ class _FloorPlanViewState extends State<FloorPlanView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Wrap(spacing: 8, runSpacing: 6, children: [
-                const Text('Not on the plan:', style: TextStyle(color: Brand.muted)),
+                Text('Not on the plan:', style: TextStyle(color: Brand.muted)),
                 for (final o in stray)
                   ActionChip(
                     label: Text('Table ${o['table_no']} · ${money(n(o['total']))}'),
@@ -225,10 +225,10 @@ class TableTile extends StatelessWidget {
               else ...[
                 Text(FloorPlan.stateNames[s.state]!, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w800)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.people_alt_outlined, size: 12, color: Brand.muted),
+                  Icon(Icons.people_alt_outlined, size: 12, color: Brand.muted),
                   Text(' ${s.guests}', style: const TextStyle(fontSize: 11)),
                   const SizedBox(width: 6),
-                  const Icon(Icons.schedule, size: 12, color: Brand.muted),
+                  Icon(Icons.schedule, size: 12, color: Brand.muted),
                   Text(' ${FloorPlan.duration(s.minutes)}', style: TextStyle(fontSize: 11, color: s.overTime ? Brand.red : null)),
                 ]),
                 if (FloorPlan.showValue)
@@ -241,7 +241,7 @@ class TableTile extends StatelessWidget {
                     child: Text(waiter, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
                   ),
                 if (s.orders.length > 1)
-                  Text('${s.orders.length} bills', style: const TextStyle(fontSize: 10, color: Brand.muted)),
+                  Text('${s.orders.length} bills', style: TextStyle(fontSize: 10, color: Brand.muted)),
               ],
             ]),
           ),
@@ -437,7 +437,7 @@ class _TableActionsSheetState extends State<TableActionsSheet> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-          Text('Table ${main['table_no']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
+          Text('Table ${main['table_no']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
           Text([
             FloorPlan.stateNames[s.state]!,
             '${s.guests} guest${s.guests == 1 ? '' : 's'}',
@@ -445,7 +445,7 @@ class _TableActionsSheetState extends State<TableActionsSheet> {
             if (FloorPlan.staffName(s.waiterId).isNotEmpty) FloorPlan.staffName(s.waiterId),
             money(s.value),
             if (s.due + 0.005 < s.value) 'still owed ${money(s.due)}',
-          ].join(' · '), style: const TextStyle(color: Brand.muted)),
+          ].join(' · '), style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 6),
           for (final o in s.orders) ...[
             const Divider(),
@@ -501,7 +501,7 @@ class _MoveItemsDialogState extends State<MoveItemsDialog> {
         width: 560,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Choose what moves. Tap + for each one; a line of several (3 cokes) can be split.',
+            Text('Choose what moves. Tap + for each one; a line of several (3 cokes) can be split.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 8),
             for (final i in items)

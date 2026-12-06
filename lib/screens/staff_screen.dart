@@ -173,7 +173,7 @@ class StaffScreen extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Column(children: [
-        const Material(
+        Material(
           color: Colors.white,
           child: TabBar(
             isScrollable: true,
@@ -212,7 +212,7 @@ class StaffScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text('Staff and logins',
                         style: TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
@@ -226,7 +226,7 @@ class StaffScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                   'Staff sign in with a username and password. You can also give each person a quick sign-in PIN for this till. If someone forgets their password, set a new one here. Changes here are saved straight to the store database.',
                   style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 16),
@@ -256,7 +256,7 @@ class StaffScreen extends StatelessWidget {
                                       username.isEmpty
                                           ? 'Signs in with email'
                                           : 'Username: $username',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: Brand.muted, fontSize: 12)),
                                   Text(
                                       QuickPins.hasPin('${s['id']}')
@@ -552,7 +552,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
                 'Tell them the new password. They can change it themselves after signing in (account icon, top right).',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 12),
@@ -623,7 +623,7 @@ class _PermissionsDialogState extends State<_PermissionsDialog> {
         width: 520,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('These limits apply to this cashier only. Supervisors and admins are not limited by them.',
+            Text('These limits apply to this cashier only. Supervisors and admins are not limited by them.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 8),
             for (final d in permDefs)

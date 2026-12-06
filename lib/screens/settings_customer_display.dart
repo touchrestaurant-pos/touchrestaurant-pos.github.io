@@ -33,13 +33,13 @@ class _CustomerDisplayCardState extends State<CustomerDisplayCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Customer display', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          const Text(
+          Text(
               'Shows the customer what they are buying and the total on a second screen. '
               'This is a setting for this PC only, so tills without a second screen are not affected.',
               style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 8),
           if (!d.supported)
-            const Text('The customer display is only available in the Windows till app.',
+            Text('The customer display is only available in the Windows till app.',
                 style: TextStyle(color: Brand.muted))
           else ...[
             SwitchListTile(
@@ -62,7 +62,7 @@ class _CustomerDisplayCardState extends State<CustomerDisplayCard> {
               ),
             ]),
             const SizedBox(height: 8),
-            const Text(
+            Text(
                 'Plug the second screen in and set Windows to "Extend these displays". The customer window '
                 'fills the screen that is not your main one. If you only have one screen it opens as a small window. '
                 'On the customer window, Esc leaves full screen (it asks first) and F11 goes back. Close it with Alt+F4.',
@@ -94,7 +94,7 @@ class _TillScreenCardState extends State<TillScreenCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('This till: screen and keyboard', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          const Text('Settings for this PC only, for touch-screen tills.', style: TextStyle(color: Brand.muted)),
+          Text('Settings for this PC only, for touch-screen tills.', style: TextStyle(color: Brand.muted)),
           if (w.supported) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -144,7 +144,7 @@ class _TillScreenCardState extends State<TillScreenCard> {
             },
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
               'The keyboard is part of the app, so it works even when the Windows touch keyboard does not pop up. '
               'Boxes for amounts and phone numbers get a number pad.',
               style: TextStyle(color: Brand.muted, fontSize: 12)),

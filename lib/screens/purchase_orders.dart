@@ -637,7 +637,7 @@ class _PoEditorState extends State<_PoEditor> {
         const SizedBox(height: 20),
         if (_locked) ...[
           Text(_status == 'received' ? 'This order was received. The delivery is under Receive stock.' : 'This order was cancelled.',
-              style: const TextStyle(color: Brand.muted)),
+              style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
             FilledButton.icon(onPressed: _busy ? null : _print, icon: const Icon(Icons.print), label: const Text('Print')),

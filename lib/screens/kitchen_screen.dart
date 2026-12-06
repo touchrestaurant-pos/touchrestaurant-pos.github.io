@@ -8,11 +8,12 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../platform/alerts.dart';
+import '../theme.dart';
 
-const _bg = Color(0xFF101E48);
+Color get _bg => Brand.navyDark;
 const _card = Color(0xFF1E3478);
 const _line = Color(0xFF34498A);
-const _soft = Color(0xFFB8C3DE);
+Color get _soft => Brand.line;
 const _green = Color(0xFF1E7A4A);
 const _amber = Color(0xFFF2B230);
 const _red = Color(0xFFC8283A);
@@ -95,7 +96,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
                 Text('#${o['order_ref']}',
                     style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
                 Text('${o['void_reason'] ?? 'Cancelled by customer'}',
-                    style: const TextStyle(color: _soft, fontSize: 16)),
+                    style: TextStyle(color: _soft, fontSize: 16)),
                 const SizedBox(height: 12),
               ],
               const Text('Stop making these orders.',
@@ -308,7 +309,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 8 * s),
-      decoration: const BoxDecoration(color: Color(0xFF15275C), border: Border(bottom: BorderSide(color: _line))),
+      decoration: BoxDecoration(color: Brand.navyDark, border: Border(bottom: BorderSide(color: _line))),
       child: Row(
         children: [
           Expanded(
@@ -494,7 +495,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
                         )
                       : FilledButton.icon(
                           style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFF4F6FB),
+                              backgroundColor: Brand.tint,
                               foregroundColor: _bg,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                           onPressed: () => _setStatus(id, 'in_progress'),
@@ -645,7 +646,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
                               FilledButton(
                                 style: FilledButton.styleFrom(
                                     minimumSize: Size(0, 46 * s),
-                                    backgroundColor: const Color(0xFFF4F6FB),
+                                    backgroundColor: Brand.tint,
                                     foregroundColor: _bg),
                                 onPressed: () => _setStatus(o['id'] as String, 'collected'),
                                 child: Text('Collected', style: TextStyle(fontSize: 16 * s, fontWeight: FontWeight.w800)),

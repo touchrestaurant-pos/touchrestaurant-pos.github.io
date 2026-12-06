@@ -286,7 +286,7 @@ class _LedgerDialogState extends State<_LedgerDialog> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                   'Owing by age:  0-30 ${money(g.ageing!['current'] ?? 0)}  ·  31-60 ${money(g.ageing!['d31'] ?? 0)}  ·  61-90 ${money(g.ageing!['d61'] ?? 0)}  ·  90+ ${money(g.ageing!['d90'] ?? 0)}',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
             ),
         ]);
     }
@@ -330,7 +330,7 @@ class _LedgerDialogState extends State<_LedgerDialog> {
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(padding: EdgeInsets.only(top: 2, right: 6), child: Icon(Icons.insights, size: 16, color: Brand.navy)),
+            Padding(padding: EdgeInsets.only(top: 2, right: 6), child: Icon(Icons.insights, size: 16, color: Brand.navy)),
             Expanded(child: Text(t)),
           ]),
         ),
@@ -352,28 +352,28 @@ class _LedgerDialogState extends State<_LedgerDialog> {
   Widget _chip(String label, String value, {bool bold = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-            color: bold ? const Color(0xFFEEF2FB) : Colors.white,
+            color: bold ? Brand.tint : Colors.white,
             border: Border.all(color: Brand.border),
             borderRadius: BorderRadius.circular(8)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: Brand.muted, fontSize: 11)),
+          Text(label, style: TextStyle(color: Brand.muted, fontSize: 11)),
           Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w700)),
         ]),
       );
 
   /// Light grid lines between every row and column, like a spreadsheet.
   Widget _grid(Ledger g) {
-    const line = BorderSide(color: Brand.border);
+    final line = BorderSide(color: Brand.border);
     TextStyle? muted(LedgerLine l) =>
-        l.muted ? const TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough) : null;
+        l.muted ? TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough) : null;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        border: const TableBorder(
+        border: TableBorder(
             top: line, bottom: line, left: line, right: line, horizontalInside: line, verticalInside: line),
         columnSpacing: 20,
         headingRowHeight: 38,
-        headingRowColor: WidgetStatePropertyAll(const Color(0xFFEEF2FB)),
+        headingRowColor: WidgetStatePropertyAll(Brand.tint),
         dataRowMinHeight: 38,
         dataRowMaxHeight: 58,
         columns: [
@@ -401,7 +401,7 @@ class _LedgerDialogState extends State<_LedgerDialog> {
               DataCell(Text(l.paid > 0 ? money(l.paid) : '')),
               DataCell(Text(money(l.balance), style: const TextStyle(fontWeight: FontWeight.w700))),
             ]),
-          DataRow(color: WidgetStatePropertyAll(const Color(0xFFEEF2FB)), cells: [
+          DataRow(color: WidgetStatePropertyAll(Brand.tint), cells: [
             const DataCell(Text('')),
             const DataCell(Text('Closing balance', style: TextStyle(fontWeight: FontWeight.w800))),
             DataCell(Text(money(g.totalCharges), style: const TextStyle(fontWeight: FontWeight.w800))),

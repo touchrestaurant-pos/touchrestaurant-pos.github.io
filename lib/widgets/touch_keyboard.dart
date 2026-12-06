@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../data/local_store.dart';
+import '../theme.dart';
 
 /// An on-screen keyboard for touch-screen tills, built into the app so it never depends on the
 /// Windows touch keyboard popping up. It opens at the bottom of the window when a text box is
@@ -82,10 +83,10 @@ class _KeyboardPanelState extends State<_KeyboardPanel> {
   bool _symbols = false;
   Timer? _repeat;
 
-  static const _bg = Color(0xFF15275C);
-  static const _key = Color(0xFFF4F6FB);
+  static Color get _bg => Brand.navyDark;
+  static Color get _key => Brand.tint;
   static const _dark = Color(0xFF2B4182);
-  static const _gold = Color(0xFFE8A900);
+  static Color get _gold => Brand.gold;
 
   EditableTextState get t => widget.target;
 
@@ -199,10 +200,10 @@ class _KeyboardPanelState extends State<_KeyboardPanel> {
                 height: h,
                 child: Center(
                   child: icon != null
-                      ? Icon(icon, color: fg ?? const Color(0xFF101E48), size: h * 0.42)
+                      ? Icon(icon, color: fg ?? Brand.navyDark, size: h * 0.42)
                       : Text(label,
                           style: TextStyle(
-                              color: fg ?? const Color(0xFF101E48),
+                              color: fg ?? Brand.navyDark,
                               fontSize: label.length > 1 ? h * 0.3 : h * 0.42,
                               fontWeight: FontWeight.w700)),
                 ),

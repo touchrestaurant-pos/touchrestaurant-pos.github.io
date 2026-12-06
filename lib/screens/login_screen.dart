@@ -96,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: key, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Key')),
                     const SizedBox(height: 6),
-                    const Text('Both are in connection.txt in the Store Kit folder on the store computer.',
+                    Text('Both are in connection.txt in the Store Kit folder on the store computer.',
                         style: TextStyle(color: Brand.muted, fontSize: 12)),
                     if (err != null)
                       Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(color: Brand.red))),
@@ -197,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             helperText: 'A second PC with a live copy. Used only after it is switched on as the main server.',
                             helperMaxLines: 2)),
                     const SizedBox(height: 6),
-                    const Text('These are the PostgreSQL connection details on the store computer.',
+                    Text('These are the PostgreSQL connection details on the store computer.',
                         style: TextStyle(color: Brand.muted, fontSize: 12)),
                     if (err != null)
                       Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(color: Brand.red))),
@@ -322,7 +322,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: () => addSupabase(), icon: const Icon(Icons.cloud), label: const Text('Add cloud database')),
               ]),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                   'Each database has its own staff, menu, stock and sales. Switching removes this device\'s copy of the old one (nothing is deleted on the server).',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
@@ -391,8 +391,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final users = QuickPins.users();
     if (users.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Tap your name to sign in with your PIN',
-          textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8C3DE))),
+      Text('Tap your name to sign in with your PIN',
+          textAlign: TextAlign.center, style: TextStyle(color: Brand.line)),
       const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
         for (final u in users)
@@ -423,7 +423,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                     Text(_roleLabel('${u['role']}'),
-                        style: const TextStyle(color: Color(0xFFB8C3DE), fontSize: 12)),
+                        style: TextStyle(color: Brand.line, fontSize: 12)),
                   ]),
                 ),
               ),
@@ -434,11 +434,11 @@ class _LoginScreenState extends State<LoginScreen> {
       const Text('Press and hold a name to remove it from this till.',
           textAlign: TextAlign.center, style: TextStyle(color: Color(0x99B8C3DE), fontSize: 11)),
       const SizedBox(height: 16),
-      const Row(children: [
+      Row(children: [
         Expanded(child: Divider(color: Color(0x33FFFFFF))),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 10),
-          child: Text('or use your password', style: TextStyle(color: Color(0xFFB8C3DE), fontSize: 12)),
+          child: Text('or use your password', style: TextStyle(color: Brand.line, fontSize: 12)),
         ),
         Expanded(child: Divider(color: Color(0x33FFFFFF))),
       ]),
@@ -483,10 +483,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Sign in to start your shift',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFB8C3DE)),
+                  style: TextStyle(color: Brand.line),
                 ),
                 const SizedBox(height: 28),
                 _quickUsers(),
@@ -511,7 +511,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
                 const SizedBox(height: 20),
                 if (_restart)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 12),
                     child: Text('Database changed. Close the app completely and open it again to sign in.',
                         textAlign: TextAlign.center, style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w700)),
@@ -526,8 +526,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      const Text('Add the store\'s database (the server PC\'s address and PostgreSQL password), then sign in.',
-                          textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8C3DE), fontSize: 13)),
+                      Text('Add the store\'s database (the server PC\'s address and PostgreSQL password), then sign in.',
+                          textAlign: TextAlign.center, style: TextStyle(color: Brand.line, fontSize: 13)),
                       const SizedBox(height: 10),
                       FilledButton.icon(
                           onPressed: _chooseDatabase, icon: const Icon(Icons.dns), label: const Text('Choose the database')),
@@ -538,10 +538,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Text(_busy ? 'Signing in...' : 'Sign in'),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Forgot your password? Ask your admin to set a new one.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFB8C3DE), fontSize: 13),
+                  style: TextStyle(color: Brand.line, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
@@ -549,10 +549,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   icon: Icon(
                     DbProfiles.isPostgres ? Icons.dns : Icons.cloud,
                     size: 16,
-                    color: const Color(0xFFB8C3DE),
+                    color: Brand.line,
                   ),
                   label: Text('Database: ${DbProfiles.hasActive ? DbProfiles.activeName : 'none chosen'}',
-                      style: const TextStyle(color: Color(0xFFB8C3DE), fontSize: 13)),
+                      style: TextStyle(color: Brand.line, fontSize: 13)),
                 ),
                 ListenableBuilder(
                   listenable: LicenseService.instance,
@@ -562,13 +562,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     return TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (ctx) => LicenseScreen(onClose: () => Navigator.of(ctx).pop()))),
-                      icon: Icon(Icons.vpn_key, size: 16, color: soon ? Brand.gold : const Color(0xFFB8C3DE)),
+                      icon: Icon(Icons.vpn_key, size: 16, color: soon ? Brand.gold : Brand.line),
                       label: Text(
                           soon
                               ? 'License ends in ${l.daysLeft < 1 ? 'less than a day' : '${l.daysLeft} day${l.daysLeft == 1 ? '' : 's'}'} - tap to enter a new key'
                               : 'License until ${LicenseService.fmt(l.expires)}',
                           style: TextStyle(
-                              color: soon ? Brand.gold : const Color(0xFFB8C3DE),
+                              color: soon ? Brand.gold : Brand.line,
                               fontSize: 13,
                               fontWeight: soon ? FontWeight.w700 : FontWeight.w400)),
                     );

@@ -183,7 +183,7 @@ class _AccountingSettingsState extends State<AccountingSettings> {
         FilledButton.icon(onPressed: _busy ? null : () => _export(false), icon: const Icon(Icons.download), label: const Text('Sage / other journal')),
       ]),
       if (_msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_msg!, style: const TextStyle(fontWeight: FontWeight.w700))),
-      const Text('One journal per day: takings per payment method (debit) against sales, VAT and tips (credit). '
+      Text('One journal per day: takings per payment method (debit) against sales, VAT and tips (credit). '
           'Import it as a manual journal, after checking the account codes match your chart of accounts.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
     ]);

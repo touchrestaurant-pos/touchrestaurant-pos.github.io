@@ -55,7 +55,7 @@ class _DashboardMoreState extends State<DashboardMore> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Brand.navy)),
+              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Brand.navy)),
               const SizedBox(height: 10),
               child,
             ]),
@@ -126,8 +126,8 @@ class _DashboardMoreState extends State<DashboardMore> {
       _card(
         'Today against last ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][now.weekday - 1]}',
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(money(todayTotal), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.navy)),
-          Text('${paidToday.length} paid orders today', style: const TextStyle(color: Brand.muted)),
+          Text(money(todayTotal), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.navy)),
+          Text('${paidToday.length} paid orders today', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 6),
           Text(diffText(),
               style: TextStyle(
@@ -153,7 +153,7 @@ class _DashboardMoreState extends State<DashboardMore> {
                             child: Container(
                                 height: 110 * (hoursLw[h] ?? 0) / peak,
                                 margin: const EdgeInsets.only(right: 1),
-                                color: const Color(0xFFC9D2E6))),
+                                color: Brand.line)),
                         Expanded(
                             child: Container(
                                 height: 110 * (hours[h] ?? 0) / peak,
@@ -161,24 +161,24 @@ class _DashboardMoreState extends State<DashboardMore> {
                                 color: h == now.hour ? Brand.gold : Brand.navy)),
                       ]),
                       const SizedBox(height: 4),
-                      Text('$h', style: const TextStyle(fontSize: 10, color: Brand.muted)),
+                      Text('$h', style: TextStyle(fontSize: 10, color: Brand.muted)),
                     ]),
                   ),
                 ),
             ]),
           ),
           const SizedBox(height: 6),
-          const Row(children: [
+          Row(children: [
             _Key(Brand.navy, 'Today'),
             SizedBox(width: 14),
-            _Key(Color(0xFFC9D2E6), 'Same day last week'),
+            _Key(Brand.line, 'Same day last week'),
           ]),
         ]),
       ),
       _card(
         'Top sellers today',
         top.isEmpty
-            ? const Text('Nothing sold yet today.', style: TextStyle(color: Brand.muted))
+            ? Text('Nothing sold yet today.', style: TextStyle(color: Brand.muted))
             : Column(children: [
                 for (final e in top.take(6))
                   Padding(
@@ -187,9 +187,9 @@ class _DashboardMoreState extends State<DashboardMore> {
                       SizedBox(
                           width: 44,
                           child: Text('${e.value[0] == e.value[0].roundToDouble() ? e.value[0].toInt() : e.value[0]}×',
-                              style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy))),
+                              style: TextStyle(fontWeight: FontWeight.w800, color: Brand.navy))),
                       Expanded(child: Text(e.key, overflow: TextOverflow.ellipsis)),
-                      Text(money(e.value[1]), style: const TextStyle(color: Brand.muted)),
+                      Text(money(e.value[1]), style: TextStyle(color: Brand.muted)),
                     ]),
                   ),
               ]),
@@ -208,7 +208,7 @@ class _DashboardMoreState extends State<DashboardMore> {
                           style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
                     ]),
                   ),
-                if (low.length > 6) Text('... and ${low.length - 6} more', style: const TextStyle(color: Brand.muted)),
+                if (low.length > 6) Text('... and ${low.length - 6} more', style: TextStyle(color: Brand.muted)),
               ]),
       ),
       _card(
@@ -235,7 +235,7 @@ class _DashboardMoreState extends State<DashboardMore> {
                       ]),
                     );
                   }),
-                if (unpaid.length > 6) Text('... and ${unpaid.length - 6} more', style: const TextStyle(color: Brand.muted)),
+                if (unpaid.length > 6) Text('... and ${unpaid.length - 6} more', style: TextStyle(color: Brand.muted)),
               ]),
       ),
     ]);
@@ -255,6 +255,6 @@ class _Key extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 12, height: 12, color: color),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: Brand.muted)),
+        Text(label, style: TextStyle(fontSize: 12, color: Brand.muted)),
       ]);
 }

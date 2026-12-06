@@ -491,7 +491,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
             '${_k.cols.where((c) => _hasField(c.field)).map((c) => c.required ? '${c.label} *' : c.label).join(', ')}. '
             'Items with a name that already exists are updated; new names are added. Nothing is deleted. '
             'It works without internet: the changes reach the other tills with the next sync.',
-            style: const TextStyle(color: Brand.muted)),
+            style: TextStyle(color: Brand.muted)),
         const SizedBox(height: 12),
         Wrap(spacing: 12, runSpacing: 12, children: [
           OutlinedButton.icon(onPressed: _template, icon: const Icon(Icons.description_outlined), label: const Text('Download the template')),
@@ -509,7 +509,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
               '${counts['same'] ?? 0} unchanged · ${counts['error'] ?? 0} with problems',
               style: const TextStyle(fontWeight: FontWeight.w800)),
           if (_unknownHeadings.isNotEmpty)
-            Text('Columns not used: ${_unknownHeadings.join(', ')}', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text('Columns not used: ${_unknownHeadings.join(', ')}', style: TextStyle(color: Brand.muted, fontSize: 12)),
           if ((counts['error'] ?? 0) > 0)
             const Text('Rows with problems are skipped. Fix them in the file and import it again (rows already imported '
                 'then show as unchanged).', style: TextStyle(color: Brand.red, fontSize: 12)),

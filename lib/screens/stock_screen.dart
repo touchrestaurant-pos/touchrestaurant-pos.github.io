@@ -81,7 +81,7 @@ class StockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
-      child: Column(children: const [
+      child: Column(children: [
         Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Align(
@@ -283,7 +283,7 @@ class _LevelsTabState extends State<_LevelsTab> {
           ]),
           const SizedBox(height: 8),
           Text('Stock value ${money(value)} (average cost, excl. VAT)',
-              style: const TextStyle(color: Brand.muted)),
+              style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 8),
           Card(
             child: SingleChildScrollView(
@@ -303,7 +303,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                 rows: [
                   for (final i in shown)
                     DataRow(cells: [
-                      DataCell(Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.navy, decoration: TextDecoration.underline)),
+                      DataCell(Text('${i['name']}', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.navy, decoration: TextDecoration.underline)),
                           onTap: () => open(i)),
                       DataCell(Text('${i['category'] ?? ''}'), onTap: () => open(i)),
                       DataCell(Text('${_qty(i['qty_on_hand'])} ${i['unit']}',
@@ -487,7 +487,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                 ]),
               ),
               const SizedBox(height: 6),
-              const Text('Renaming to a name that already exists joins the two categories.',
+              Text('Renaming to a name that already exists joins the two categories.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
           ),
@@ -559,7 +559,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                 decoration: const InputDecoration(labelText: 'Reason (required)'),
               ),
               const SizedBox(height: 8),
-              Text(preview, style: const TextStyle(color: Brand.muted)),
+              Text(preview, style: TextStyle(color: Brand.muted)),
               if (fraction)
                 Text('$unit is counted in whole pieces: enter a whole number.',
                     style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
@@ -705,7 +705,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                             errorText: packBad ? 'Numbers only' : null)),
                   ),
                 ]),
-                const Text('For example a case of 24 cans: when receiving stock you can enter cases.',
+                Text('For example a case of 24 cans: when receiving stock you can enter cases.',
                     style: TextStyle(color: Brand.muted, fontSize: 12)),
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -713,7 +713,7 @@ class _LevelsTabState extends State<_LevelsTab> {
                     value: active,
                     onChanged: (v) => set(() => active = v)),
                 if (item == null)
-                  const Text('Opening stock is added by receiving it (GRV) or by a stock count.',
+                  Text('Opening stock is added by receiving it (GRV) or by a stock count.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
                 MediaEditor(draft: media, pictureHint: 'Helps staff find the right item when counting or receiving.'),
               ]),
@@ -775,7 +775,7 @@ class _GrvTab extends StatelessWidget {
           });
         return ListView(padding: const EdgeInsets.all(20), children: [
           Row(children: [
-            const Expanded(
+            Expanded(
                 child: Text('Goods received vouchers record every delivery. Posting one adds the stock and updates the average cost.',
                     style: TextStyle(color: Brand.muted))),
             const SizedBox(width: 12),
@@ -1279,7 +1279,7 @@ class GrvEditorState extends State<GrvEditor> {
               ]),
               const SizedBox(height: 8),
               if (_lines.isEmpty)
-                const Padding(padding: EdgeInsets.all(16), child: Text('No items yet. Press Add item.', style: TextStyle(color: Brand.muted))),
+                Padding(padding: EdgeInsets.all(16), child: Text('No items yet. Press Add item.', style: TextStyle(color: Brand.muted))),
               for (var i = 0; i < _lines.length; i++) _lineRow(i),
             ]),
           ),
@@ -1302,7 +1302,7 @@ class GrvEditorState extends State<GrvEditor> {
                 child: Text(_busy ? 'Saving...' : 'Post and add to stock')),
           ]),
         if (!_posted)
-          const Padding(
+          Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('Saving and posting are written straight to the store database.', style: TextStyle(color: Brand.muted, fontSize: 12))),
       ]),
@@ -1315,13 +1315,13 @@ class GrvEditorState extends State<GrvEditor> {
     final unit = '${item?['unit'] ?? ''}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.border))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: Brand.border))),
       child: Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
         SizedBox(
           width: 200,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${item?['name'] ?? 'Unknown'}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text('On hand ${_qty(item?['qty_on_hand'])} $unit', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text('On hand ${_qty(item?['qty_on_hand'])} $unit', style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
         if (n(item?['purchase_factor']) > 1) ...[
@@ -1513,7 +1513,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text(label, style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
             Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
           ]),
         ),
@@ -1602,7 +1602,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
             Expanded(
               child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(v('name'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                if (v('account_ref').isNotEmpty) Text(v('account_ref'), style: const TextStyle(color: Brand.muted)),
+                if (v('account_ref').isNotEmpty) Text(v('account_ref'), style: TextStyle(color: Brand.muted)),
                 Chip(
                   label: Text(active ? 'Active' : 'Inactive', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   backgroundColor: active ? Brand.green : Brand.muted,
@@ -1621,7 +1621,7 @@ class _SuppliersTabState extends State<_SuppliersTab> {
                 if (v('phone').isNotEmpty) v('phone'),
                 if (v('email').isNotEmpty) v('email'),
               ].join(' · '),
-              style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
           if (v('address').isNotEmpty || v('vat_no').isNotEmpty || v('terms_days').isNotEmpty)
             Text(
                 [
@@ -1629,11 +1629,11 @@ class _SuppliersTabState extends State<_SuppliersTab> {
                   if (v('vat_no').isNotEmpty) 'VAT ${v('vat_no')}',
                   if (v('terms_days').isNotEmpty) 'terms ${v('terms_days')} days',
                 ].join(' · '),
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
           if (_money && _bal.containsKey(id))
             Text('Bought ${money(n(_bal[id]!['purchased']))} · paid ${money(n(_bal[id]!['paid']))}',
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
-          if (v('notes').isNotEmpty) Text(v('notes'), style: const TextStyle(color: Brand.muted, fontSize: 12, fontStyle: FontStyle.italic)),
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
+          if (v('notes').isNotEmpty) Text(v('notes'), style: TextStyle(color: Brand.muted, fontSize: 12, fontStyle: FontStyle.italic)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, children: [
             if (_admin)

@@ -226,7 +226,7 @@ class _ShellState extends State<Shell> {
             ),
           PopupMenuButton<String>(
             tooltip: 'Account',
-            icon: const Icon(Icons.account_circle, color: Brand.gold),
+            icon: Icon(Icons.account_circle, color: Brand.gold),
             onSelected: (v) {
               if (v == 'password') showChangePasswordDialog(context);
               if (v == 'pin') showSetApprovalPinDialog(context);
@@ -273,7 +273,7 @@ class _ShellState extends State<Shell> {
             ],
           ),
         ],
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(3),
           child: ColoredBox(
               color: Brand.gold, child: SizedBox(height: 3, width: double.infinity)),
@@ -318,14 +318,14 @@ class _ShellState extends State<Shell> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     child: Row(children: [
-                      const Icon(Icons.power_off_outlined, color: Brand.navy),
+                      Icon(Icons.power_off_outlined, color: Brand.navy),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                             'RestoPOS did not close properly last time (power cut or the PC switched off). Nothing was lost: '
                             'sales are saved on the till as they are made${LocalStore.pendingCount > 0 ? ', and ${LocalStore.pendingCount} changes are being sent now' : ''}. '
                             'A UPS (battery backup) on the server PC and router keeps the store running through power cuts.',
-                            style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
+                            style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
                       ),
                       TextButton(onPressed: () => setState(PowerCheck.dismiss), child: const Text('OK')),
                     ]),
@@ -380,7 +380,7 @@ class _ShellState extends State<Shell> {
                       ),
                     ListTile(
                       leading: Icon(tabs[i].icon,
-                          color: i == _index ? Brand.gold : const Color(0xFFB8C3DE)),
+                          color: i == _index ? Brand.gold : Brand.line),
                       title: Text(tabs[i].label,
                           style: TextStyle(
                               color: i == _index ? Brand.gold : Colors.white,
@@ -410,7 +410,7 @@ class _ShellState extends State<Shell> {
                 destinations: [
                   for (final t in tabs)
                     NavigationDestination(
-                      icon: Icon(t.icon, color: const Color(0xFFB8C3DE)),
+                      icon: Icon(t.icon, color: Brand.line),
                       selectedIcon: Icon(t.icon, color: Brand.gold),
                       label: t.label,
                     ),
@@ -432,7 +432,7 @@ class _SideMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const soft = Color(0xFFB8C3DE);
+    final soft = Brand.line;
     final grouped = tabs.map((t) => t.group).toSet().length > 1;
     final children = <Widget>[];
     String? lastGroup;

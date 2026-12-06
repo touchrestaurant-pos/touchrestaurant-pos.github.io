@@ -135,7 +135,7 @@ class _HealthCardState extends State<HealthCard> {
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Expanded(
+              Expanded(
                 child: Text('Health check', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
               ),
               IconButton(tooltip: 'Check again', onPressed: _busy ? null : _run, icon: const Icon(Icons.refresh)),
@@ -160,9 +160,9 @@ class _HealthCardState extends State<HealthCard> {
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Get help', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
+            Text('Get help', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
             const SizedBox(height: 6),
-            const Text('The support file holds the checks above, recent errors, unsent changes and the list of tills - '
+            Text('The support file holds the checks above, recent errors, unsent changes and the list of tills - '
                 'no sales, card details or passwords. Save it and attach it to an email or WhatsApp to your supplier.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 12),
@@ -209,9 +209,9 @@ class _TrainingCardState extends State<TrainingCard> {
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Training mode', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
+          Text('Training mode', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy)),
           const SizedBox(height: 6),
-          const Text('Practise taking orders, payments, the kitchen screen and slips with the real menu. Practice sales stay on '
+          Text('Practise taking orders, payments, the kitchen screen and slips with the real menu. Practice sales stay on '
               'this till only: they never reach stock, reports, cash-ups or invoice numbers, and are thrown away when '
               'training ends. Slips print "TRAINING - NOT A SALE". Only an admin or supervisor can start it.',
               style: TextStyle(color: Brand.muted)),

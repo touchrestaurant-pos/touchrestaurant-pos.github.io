@@ -24,7 +24,7 @@ Future<void> showSetApprovalPinDialog(BuildContext context) async {
         content: SizedBox(
           width: 360,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('A cashier who needs your approval (for example a discount over 10%) types this PIN. '
+            Text('A cashier who needs your approval (for example a discount over 10%) types this PIN. '
                 'Keep it private and different from your password.',
                 style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 10),

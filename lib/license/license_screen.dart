@@ -94,23 +94,23 @@ class _LicenseScreenState extends State<LicenseScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.vpn_key, color: Brand.gold, size: 44),
+                    Icon(Icons.vpn_key, color: Brand.gold, size: 44),
                     const SizedBox(height: 12),
                     Text(_headline(s),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Brand.navy)),
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Brand.navy)),
                     if (s.customer.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text('Licensed to ${s.customer}',
-                          textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+                          textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                     ],
                     const SizedBox(height: 12),
-                    Text(_explain(s), textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+                    Text(_explain(s), textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                     if (LicenseService.storeCode != null) ...[
                       const SizedBox(height: 10),
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         SelectableText('Store code: ${LicenseService.storeCode}',
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
                         IconButton(
                           tooltip: 'Copy the store code',
                           icon: const Icon(Icons.copy, size: 18),

@@ -100,11 +100,11 @@ class _SyncDialog extends StatelessWidget {
                 Text('Waiting to send: ${s.pendingCount}'),
                 if (last != null)
                   Text('Last synced: ${last.hour.toString().padLeft(2, '0')}:${last.minute.toString().padLeft(2, '0')}:${last.second.toString().padLeft(2, '0')}',
-                      style: const TextStyle(color: Brand.muted)),
+                      style: TextStyle(color: Brand.muted)),
                 if (failed.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const Text('Not saved', style: TextStyle(fontWeight: FontWeight.w800, color: Brand.red)),
-                  const Text(
+                  Text(
                       'The server refused these changes several times. Retry once the problem is fixed, or discard a change you no longer need.',
                       style: TextStyle(color: Brand.muted, fontSize: 12)),
                   const SizedBox(height: 8),

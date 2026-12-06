@@ -260,7 +260,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text('Reports',
                           style: TextStyle(
                               fontSize: 24, fontWeight: FontWeight.w800, color: Brand.navy)),
@@ -337,12 +337,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: Text(
                         'Showing ${_dateText(range.start)} to ${_dateText(range.end.subtract(const Duration(days: 1)))}'
                         ' · Sales count paid orders only · Amounts include VAT unless stated',
-                        style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                        style: TextStyle(color: Brand.muted, fontSize: 12)),
                   ),
               ],
             ),
           ),
-          const TabBar(
+          TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             labelColor: Brand.navy,
@@ -411,12 +411,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
             const SizedBox(height: 4),
             Text(value,
                 style: TextStyle(
                     fontSize: 22, fontWeight: FontWeight.w800, color: color ?? Brand.navy)),
-            if (sub != null) Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            if (sub != null) Text(sub, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ],
         ),
       );
@@ -437,7 +437,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               if (note != null)
                 Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(note, style: const TextStyle(color: Brand.muted, fontSize: 12))),
+                    child: Text(note, style: TextStyle(color: Brand.muted, fontSize: 12))),
               const SizedBox(height: 8),
               child,
             ],
@@ -448,7 +448,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _table(List<String> cols, List<List<String>> rows,
       {Set<int> right = const {}, List<String>? total}) {
     if (rows.isEmpty) {
-      return const Padding(
+      return Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
           child: Text('Nothing to show for this period.', style: TextStyle(color: Brand.muted)));
     }
@@ -835,7 +835,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         note: 'Based on the last 14 days of use. Red is under 2 days left.',
       ),
       const SizedBox(height: 8),
-      const Padding(
+      Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Text(
             'Every item at or below its minimum level, grouped by supplier. Suggested order brings stock up to twice the minimum level. '

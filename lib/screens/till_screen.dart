@@ -152,7 +152,7 @@ class _TillScreenState extends State<TillScreen> {
         const Expanded(child: Text('Money out of the till', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
         IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
       ]),
-      const Text('Use this whenever cash leaves the till: petty cash, paying a supplier, a cash drop to the safe. It comes off today\'s cash and shows in the cash-up.',
+      Text('Use this whenever cash leaves the till: petty cash, paying a supplier, a cash drop to the safe. It comes off today\'s cash and shows in the cash-up.',
           style: TextStyle(color: Brand.muted)),
       const SizedBox(height: 12),
       if (closed)

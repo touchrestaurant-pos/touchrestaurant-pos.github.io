@@ -211,7 +211,7 @@ class Loyalty {
                 sms
                     ? 'This opens the messages app with the receipt written out. Press send there.'
                     : 'This opens WhatsApp with the receipt written out. Press send there. Needs internet.',
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
         actions: [
@@ -287,13 +287,13 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
   @override
   Widget build(BuildContext context) {
     if (!Loyalty.valid(widget.phone)) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.only(top: 4),
         child: Text('Add a cell number for a loyalty stamp.', style: TextStyle(color: Brand.muted, fontSize: 12)),
       );
     }
     if (_stamps == null) {
-      return const Padding(
+      return Padding(
           padding: EdgeInsets.only(top: 4), child: Text('Checking stamps...', style: TextStyle(color: Brand.muted, fontSize: 12)));
     }
     final s = _stamps!;
@@ -302,7 +302,7 @@ class _LoyaltyLineState extends State<LoyaltyLine> {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Row(children: [
-        const Icon(Icons.loyalty, size: 18, color: Brand.gold),
+        Icon(Icons.loyalty, size: 18, color: Brand.gold),
         const SizedBox(width: 6),
         Expanded(
           child: Text(

@@ -42,10 +42,10 @@ class DashboardScreen extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           children: [
             Text('Good day, ${auth.fullName}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 26, fontWeight: FontWeight.w800, color: Brand.navy)),
             const SizedBox(height: 4),
-            const Text('Saved on this device, so it still works without internet. Tap a box for the details.',
+            Text('Saved on this device, so it still works without internet. Tap a box for the details.',
                 style: TextStyle(color: Brand.muted)),
             // Backups module: tell managers when backups have stopped.
             if (AutoBackup.instance.warning != null && const ['admin', 'supervisor'].contains(auth.role))
@@ -110,11 +110,11 @@ class _Stat extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(value,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 30, fontWeight: FontWeight.w800, color: Brand.navy)),
                   const SizedBox(height: 2),
                   Text(label,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.6,
@@ -144,14 +144,14 @@ String _hm(dynamic v) {
 Widget _kv(String k, String v, {bool bold = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(children: [
-        Expanded(child: Text(k, style: const TextStyle(color: Brand.muted))),
+        Expanded(child: Text(k, style: TextStyle(color: Brand.muted))),
         Text(v, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
       ]),
     );
 
 Widget _head(String t) => Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 4),
-      child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Brand.navy)),
+      child: Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Brand.navy)),
     );
 
 Widget _row(String title, String sub, String trailing, {Color? color}) => ListTile(
