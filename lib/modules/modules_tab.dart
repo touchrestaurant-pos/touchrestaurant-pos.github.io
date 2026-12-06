@@ -12,6 +12,7 @@ import 'owner_summary.dart';
 import 'delivery.dart';
 import 'menu_extras_screens.dart';
 import 'accounting_export.dart';
+import 'head_office.dart';
 
 /// Units counted in whole pieces (the "Whole units" module keeps these free of fractions).
 const pieceUnits = {'pc', 'pcs', 'piece', 'pieces', 'each', 'ea', 'unit', 'units'};
@@ -560,6 +561,15 @@ class _ModulesTabState extends State<ModulesTab> {
         settings: [
           _number('reservation_minutes', 'A booking lasts (minutes)', 90),
         ],
+      ),
+      _module(
+        key: HeadOffice.key,
+        icon: Icons.apartment,
+        title: 'Head office for several stores',
+        text: 'Each store\'s server PC sends its day figures to head office whenever it has internet. The owner sees every '
+            'store side by side, sends price changes to all stores, and stores send stock to each other.',
+        note: 'Needs a head office cloud database and internet for the figures; selling never waits for it.',
+        settings: const [HeadOfficeSettings()],
       ),
       _module(
         key: 'accounting_export',

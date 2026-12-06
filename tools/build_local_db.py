@@ -20,7 +20,8 @@ with open(os.path.join(HERE, 'local_bootstrap.sql'), encoding='utf-8') as f:
     parts.append(f'-- ===== BOOTSTRAP =====\n{f.read()}')
 
 # 2. Migrations (sorted by filename)
-files = sorted(f for f in os.listdir(MIGRATIONS) if f.endswith('.sql'))
+# Head office tables live only in the cloud database, never in a store database.
+files = sorted(f for f in os.listdir(MIGRATIONS) if f.endswith('.sql') and 'head_office' not in f)
 for fname in files:
     with open(os.path.join(MIGRATIONS, fname), encoding='utf-8') as f:
         sql = f.read()

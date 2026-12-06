@@ -1,0 +1,4 @@
+Optional: put the PostgreSQL 17 installer for Windows (postgresql-17.x-x-windows-x64.exe, from
+postgresql.org > Download > Windows) in this folder. RestoPOS-Setup.bat then installs PostgreSQL
+by itself on the server PC (no clicking through the PostgreSQL installer). Without it, setup opens
+the download page and waits for you to install it.

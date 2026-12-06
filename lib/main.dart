@@ -16,6 +16,7 @@ import 'license/license_screen.dart';
 import 'license/license_service.dart';
 import 'license/till_registry.dart';
 import 'modules/owner_summary.dart';
+import 'modules/head_office.dart';
 import 'platform/error_log.dart';
 import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
@@ -85,6 +86,8 @@ Future<void> main(List<String> args) async {
   OwnerSummary.instance.start();
   // App updates loaded into the store database by an admin.
   AppUpdater.instance.start();
+  // Head office module: the server PC sends the day's figures when it has internet.
+  HeadOffice.instance.start();
   // Pictures and wallpapers: fetch what is new now, then check again as the app syncs.
   MediaStore.instance.refresh(force: true);
   SyncService.instance.addListener(() => MediaStore.instance.refresh());
