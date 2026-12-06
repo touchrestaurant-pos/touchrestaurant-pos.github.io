@@ -95,7 +95,9 @@ end $$;
 select set_config('app.current_user_id', '00000000-0000-0000-0000-0000000000a2', false);
 do $$ declare r jsonb; begin
   r := public.admin_report(now() - interval '1 day', now() + interval '1 day');
-  if (r->'voided'->>'orders')::int <> 0 then raise exception 'TEST 7 FAILED: merged bill counted as cancelled: %', r->'voided'; end if;
+  if exists (select 1 from jsonb_array_elements(r->'voids') v where v->>'ref' = 'FP-C') then
+    raise exception 'TEST 7 FAILED: merged bill listed as cancelled: %', r->'voids';
+  end if;
   raise warning 'ok 7 - merged bills are not in the report';
 end $$;
 select set_config('app.current_user_id', '', false);

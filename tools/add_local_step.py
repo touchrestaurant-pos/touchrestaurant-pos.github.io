@@ -41,11 +41,14 @@ def main():
     name = os.path.splitext(os.path.basename(path))[0]
     stmts = split_sql(open(path).read())
     body = ';;\n'.join(stmts) + ';;'
-    if "'''" in body: raise SystemExit("SQL contains ''' - cannot embed")
-    block = "    '%s': r'''\n%s\n    ''',\n" % (name, '\n'.join('      ' + l if l.strip() else '' for l in body.split('\n')))
+    q = "'''"
+    if q in body:
+        q = '"""'
+        if q in body: raise SystemExit('SQL contains both kinds of triple quotes - cannot embed')
+    block = "    '%s': r%s\n%s\n    %s,\n" % (name, q, '\n'.join('      ' + l if l.strip() else '' for l in body.split('\n')), q)
     dart = 'lib/data/local_schema.dart'
     src = open(dart).read()
-    pat = re.compile(r"    '%s': r?'''.*?\n    ''',\n" % re.escape(name), re.S)
+    pat = re.compile(r"    '%s': r?(?:'''|\"\"\").*?\n    (?:'''|\"\"\"),\n" % re.escape(name), re.S)
     if pat.search(src):
         src = pat.sub(lambda m: block, src)
     else:
