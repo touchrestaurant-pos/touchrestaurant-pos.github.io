@@ -12,6 +12,7 @@ import '../data/supplier_ledger.dart';
 import '../data/sync_service.dart';
 import '../receipt/ledger.dart';
 import '../theme.dart';
+import 'import_export.dart';
 import '../modules/modules.dart';
 import '../modules/modules_tab.dart' show isPieceUnit;
 import '../auth/auth_service.dart';
@@ -273,6 +274,12 @@ class _LevelsTabState extends State<_LevelsTab> {
               icon: const Icon(Icons.add),
               label: const Text('Add stock item'),
             ),
+            if (AuthService.instance.role == 'admin')
+              OutlinedButton.icon(
+                onPressed: () => ImportExportScreen.open(context, kind: 'stock_items'),
+                icon: const Icon(Icons.import_export),
+                label: const Text('Import / export'),
+              ),
           ]),
           const SizedBox(height: 8),
           Text('Stock value ${money(value)} (average cost, excl. VAT)',

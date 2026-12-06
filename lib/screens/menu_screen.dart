@@ -10,6 +10,7 @@ import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
+import 'import_export.dart';
 
 
 Future<bool> _online(BuildContext context, Future<void> Function() action) async {
@@ -133,6 +134,10 @@ class _MenuScreenState extends State<MenuScreen> {
                 onPressed: cats.isEmpty ? null : () => _editProduct(context, null, cats),
                 icon: const Icon(Icons.add),
                 label: const Text('Add menu item')),
+            OutlinedButton.icon(
+                onPressed: () => ImportExportScreen.open(context, kind: 'products').then((_) => setState(() {})),
+                icon: const Icon(Icons.import_export),
+                label: const Text('Import / export')),
           ]),
           const SizedBox(height: 12),
           Card(
