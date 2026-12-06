@@ -320,6 +320,14 @@ class _CashierScreenState extends State<CashierScreen> {
         content: SizedBox(
           width: 360,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (MenuExtras.allergensOf(p).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('Contains: ${MenuExtras.allergensOf(p).join(', ')}',
+                    style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w800)),
+              ),
+            if ('${p['description'] ?? ''}'.trim().isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${p['description']}')),
             const Text('How many?', style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 10),
             GridView.count(

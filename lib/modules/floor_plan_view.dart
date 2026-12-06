@@ -10,6 +10,7 @@ import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import 'floor_plan.dart';
 import 'menu_extras.dart';
+import 'reservations.dart';
 
 /// The live floor plan: every table with its guests, waiter, bill value, time occupied and status.
 /// Tap a free table to seat guests; tap a busy one for its bill and for moving tables and items.
@@ -206,9 +207,21 @@ class TableTile extends StatelessWidget {
                 Text(t.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: small ? 15 : 19, color: Brand.navy)),
                 if (s.overTime) const Padding(padding: EdgeInsets.only(left: 3), child: Icon(Icons.alarm, size: 15, color: Brand.red)),
               ]),
-              if (!s.busy)
+              if (!s.busy) ...[
                 Text('${t.seats > 0 ? '${t.seats} seats · ' : ''}Free',
-                    style: const TextStyle(fontSize: 11, color: Brand.green, fontWeight: FontWeight.w700))
+                    style: const TextStyle(fontSize: 11, color: Brand.green, fontWeight: FontWeight.w700)),
+                Builder(builder: (_) {
+                  final b = Reservations.nextFor(t.name);
+                  if (b == null) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: Brand.gold, borderRadius: BorderRadius.circular(6)),
+                    child: Text('Booked ${Reservations.hm(b['at'])} · ${b['name']} (${b['guests']})',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                  );
+                }),
+              ]
               else ...[
                 Text(FloorPlan.stateNames[s.state]!, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w800)),
                 Row(mainAxisSize: MainAxisSize.min, children: [

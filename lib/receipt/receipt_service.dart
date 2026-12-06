@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../modules/modules.dart';
 import '../modules/loyalty.dart';
+import 'tax_invoice.dart';
 import '../auth/auth_service.dart';
 import '../auth/permissions.dart';
 import '../data/logo_store.dart';
@@ -1080,6 +1081,11 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
               onPressed: () => _email(r),
               icon: const Icon(Icons.email_outlined, size: 18),
               label: const Text('Email')),
+          if (r.vatNumber.isNotEmpty && r.paid && !LocalStore.training)
+            OutlinedButton.icon(
+                onPressed: () => showFullTaxInvoice(context, r),
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: const Text('Full tax invoice (A4)')),
           if (Loyalty.whatsapp) ...[
             OutlinedButton.icon(
                 onPressed: () async {

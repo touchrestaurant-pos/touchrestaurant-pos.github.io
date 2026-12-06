@@ -5073,9 +5073,30 @@ create policy reservations_delete on public.reservations for delete to authentic
 grant select, insert, update, delete on public.reservations to authenticated;
 
 
+-- ===== MIGRATION: 048_channel_report.sql =====
+-- 048: sales per order channel (in the store, Uber Eats, Mr D, Bolt Food, own delivery) for the
+-- Delivery apps module. Supervisors and admins only. Additive and safe to run again.
+create or replace function public.channel_report(p_from timestamptz, p_to timestamptz) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  if coalesce((select public.my_role())::text, '') not in ('admin', 'supervisor') then
+    raise exception 'This report is for supervisor and admin only';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('channel', channel, 'orders', n, 'total', t) order by t desc), '[]'::jsonb) into r
+    from (select channel, count(*) n, round(sum(total), 2) t
+            from public.orders
+           where created_at >= p_from and created_at < p_to and paid and status <> 'void' and merged_into is null
+           group by channel) x;
+  return r;
+end $$;
+revoke all on function public.channel_report(timestamptz, timestamptz) from public, anon;
+grant execute on function public.channel_report(timestamptz, timestamptz) to authenticated;
+
+
 -- ===== APP UPDATE STEPS ALREADY INCLUDED =====
 create table if not exists public.app_schema_steps (step text primary key, applied_at timestamptz not null default now());
-insert into public.app_schema_steps (step) values ('037_media_and_wallpapers'), ('039_cashup_count'), ('040_cashup_keep_card_total'), ('041_optional_modules'), ('042_modules_hardening'), ('043_loyalty_refunds'), ('044_loyalty_list_json'), ('045_sell_ready'), ('046_floor_plan') on conflict do nothing;
+insert into public.app_schema_steps (step) values ('037_media_and_wallpapers'), ('039_cashup_count'), ('040_cashup_keep_card_total'), ('041_optional_modules'), ('042_modules_hardening'), ('043_loyalty_refunds'), ('044_loyalty_list_json'), ('045_sell_ready'), ('046_floor_plan'), ('048_channel_report') on conflict do nothing;
 
 
 -- ===== DISABLE RLS =====

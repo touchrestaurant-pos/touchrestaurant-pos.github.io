@@ -31,6 +31,7 @@ import 'orders_screen.dart';
 import 'settings_screen.dart';
 import 'setup_wizard.dart';
 import 'health_tab.dart';
+import '../modules/reservations.dart';
 import 'special_requests_screen.dart';
 import 'staff_screen.dart';
 import 'stock_screen.dart';
@@ -149,17 +150,19 @@ class _ShellState extends State<Shell> {
     const till = _Tab('Till money', Icons.payments_outlined, _till, 'Till');
     const accounts = _Tab('Accounts', Icons.account_balance_wallet, _accounts, 'Money');
     const settings = _Tab('Settings', Icons.settings_outlined, _settings, 'Admin');
+    const bookings = _Tab('Bookings', Icons.event_seat_outlined, _bookings, 'Till');
+    final book = Reservations.enabled;
     switch (role) {
       case 'cashier':
-        return [order, orders, if (Perms.canPayout) till];
+        return [order, orders, if (book) bookings, if (Perms.canPayout) till];
       case 'kitchen':
         return const [kitchen];
       case 'stock':
         return const [stock, dash];
       case 'supervisor':
-        return const [order, kitchen, orders, till, cashup, accounts, dash];
+        return [order, kitchen, orders, if (book) bookings, till, cashup, accounts, dash];
       case 'admin':
-        return const [order, orders, till, kitchen, dash, reports, cashup, accounts, finance, stock, menu, requests, staff, settings];
+        return [order, orders, if (book) bookings, till, kitchen, dash, reports, cashup, accounts, finance, stock, menu, requests, staff, settings];
       default:
         return const [dash];
     }
@@ -179,6 +182,7 @@ class _ShellState extends State<Shell> {
   static Widget _till() => const TillScreen();
   static Widget _accounts() => const AccountsScreen();
   static Widget _settings() => const SettingsScreen();
+  static Widget _bookings() => const ReservationsScreen();
 
   @override
   Widget build(BuildContext context) {
