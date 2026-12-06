@@ -15,6 +15,7 @@ import 'data/sync_service.dart';
 import 'license/license_screen.dart';
 import 'license/license_service.dart';
 import 'license/till_registry.dart';
+import 'modules/owner_summary.dart';
 import 'platform/error_log.dart';
 import 'platform/tab_guard.dart';
 import 'screens/login_screen.dart';
@@ -73,6 +74,8 @@ Future<void> main(List<String> args) async {
   // A licence key saved on another till, or this store's id, arrives with the sync.
   SyncService.instance.addListener(LicenseService.instance.evaluate);
   TillRegistry.instance.start();
+  // Owner's daily summary module: the email from the PC that sends it.
+  OwnerSummary.instance.start();
   // Pictures and wallpapers: fetch what is new now, then check again as the app syncs.
   MediaStore.instance.refresh(force: true);
   SyncService.instance.addListener(() => MediaStore.instance.refresh());

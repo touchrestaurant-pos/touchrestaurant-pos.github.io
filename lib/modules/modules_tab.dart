@@ -8,6 +8,10 @@ import '../platform/auto_backup.dart';
 import '../theme.dart';
 import 'loyalty.dart';
 import 'modules.dart';
+import 'owner_summary.dart';
+import 'delivery.dart';
+import 'menu_extras_screens.dart';
+import 'accounting_export.dart';
 
 /// Units counted in whole pieces (the "Whole units" module keeps these free of fractions).
 const pieceUnits = {'pc', 'pcs', 'piece', 'pieces', 'each', 'ea', 'unit', 'units'};
@@ -490,6 +494,80 @@ class _ModulesTabState extends State<ModulesTab> {
             ),
           ],
         ],
+      ),
+      _module(
+        key: 'floor_plan',
+        icon: Icons.table_restaurant_outlined,
+        title: 'Floor plan and table management',
+        text: 'A live floor plan on the till: guests, waiter, bill value, time at the table and status for every table. '
+            'Transfer and join tables, combine bills, split a bill or move items between bills. Draw the plan under '
+            'Settings > Floor plan.',
+      ),
+      _module(
+        key: OwnerSummary.key,
+        icon: Icons.summarize_outlined,
+        title: 'Owner\'s daily summary',
+        text: 'The day\'s sales, payments, cash short or over, cancellations, refunds and top sellers, sent to the owner '
+            'by WhatsApp (ready to send at closing) or by email automatically at a set time.',
+        note: 'WhatsApp and email need internet at that moment; the email waits and tries again until it has gone.',
+        settings: const [OwnerSummarySettings()],
+      ),
+      _module(
+        key: 'menu_extras',
+        icon: Icons.fastfood_outlined,
+        title: 'Meal deals, happy hour, gift vouchers and service charge',
+        text: 'Meal deals with choices (set up per item under Menu), prices that change by day and time, gift vouchers '
+            'sold and spent at the till, and a service charge for bigger tables.',
+        settings: [
+          _number('service_charge_pct', 'Service charge', 0, prefix: '', decimals: true,
+              help: 'Percent added to table bills (asked when the bill is printed or paid). 0 = no service charge.'),
+          _number('service_charge_guests', 'Service charge from this many guests', 8),
+          _number('voucher_months', 'Gift vouchers are valid for (months, 0 = no expiry)', 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceRulesScreen())),
+              icon: const Icon(Icons.schedule),
+              label: const Text('Happy hour and time-based prices'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VouchersScreen())),
+              icon: const Icon(Icons.card_giftcard),
+              label: const Text('Gift vouchers sold'),
+            ),
+          ]),
+        ],
+      ),
+      _module(
+        key: 'barcodes',
+        icon: Icons.qr_code_scanner,
+        title: 'Barcodes and items sold by weight',
+        text: 'Scan a barcode to add the item (any USB barcode scanner). Items sold by weight ask the weight and charge '
+            'the price per kg. Set the barcode and "Sold by weight" per item under Menu.',
+      ),
+      _module(
+        key: Delivery.key,
+        icon: Icons.delivery_dining,
+        title: 'Delivery apps (Uber Eats, Mr D, Bolt Food)',
+        text: 'Mark an order as coming from a delivery app: it uses that app\'s prices, is paid "in the app", and the '
+            'report shows each app\'s sales, commission and what it owes you.',
+        settings: const [DeliverySettings()],
+      ),
+      _module(
+        key: 'reservations',
+        icon: Icons.event_seat_outlined,
+        title: 'Reservations',
+        text: 'Book tables for a day and time. Today\'s bookings show on the floor plan, and a booking is seated in one tap.',
+        settings: [
+          _number('reservation_minutes', 'A booking lasts (minutes)', 90),
+        ],
+      ),
+      _module(
+        key: 'accounting_export',
+        icon: Icons.account_balance_outlined,
+        title: 'Sage and Xero export',
+        text: 'Download the sales, VAT and payments per day as a journal file Sage Business Cloud or Xero can import. '
+            'Set your account codes once.',
+        settings: const [AccountingSettings()],
       ),
     ]);
   }

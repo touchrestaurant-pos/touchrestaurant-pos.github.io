@@ -9,6 +9,7 @@ import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import 'floor_plan.dart';
+import 'menu_extras.dart';
 
 /// The live floor plan: every table with its guests, waiter, bill value, time occupied and status.
 /// Tap a free table to seat guests; tap a busy one for its bill and for moving tables and items.
@@ -398,6 +399,8 @@ class _TableActionsSheetState extends State<TableActionsSheet> {
   }
 
   Future<void> _printBill(Map<String, dynamic> o) async {
+    await MenuExtras.maybeAddServiceCharge(context, o['id'] as String);
+    if (!mounted) return;
     if (dbHas('orders', 'bill_printed_at')) {
       await LocalStore.patch('orders', o['id'], {'bill_printed_at': DateTime.now().toUtc().toIso8601String()});
       SyncService.instance.syncNow();

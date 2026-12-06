@@ -10,6 +10,8 @@ import '../data/sync_service.dart';
 import '../theme.dart';
 import '../modules/modules.dart';
 import 'account_picker.dart';
+import '../modules/menu_extras.dart';
+import '../modules/delivery.dart';
 
 /// Payment window: cash, card or both on one screen, with an optional tip.
 ///
@@ -416,6 +418,24 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   ),
                 ),
               ]),
+              if ((MenuExtras.enabled || Delivery.enabled) && widget.due > 0.005)
+                Wrap(spacing: 4, children: [
+                  if (MenuExtras.enabled && widget.due > 0.005)
+                    TextButton.icon(
+                      onPressed: () async {
+                        final v = await MenuExtras.voucherPayment(context, widget.due);
+                          if (v != null && context.mounted) Navigator.pop(context, [v]);
+                      },
+                      icon: const Icon(Icons.card_giftcard, size: 16),
+                      label: const Text('Gift voucher')),
+                  if (Delivery.enabled && widget.due > 0.005)
+                    TextButton.icon(
+                      onPressed: () => Navigator.pop(context, [
+                            {'method': 'delivery_app', 'amount': round2(widget.due), 'tip': 0.0}
+                          ]),
+                      icon: const Icon(Icons.delivery_dining, size: 16),
+                      label: const Text('Paid in the app')),
+                ]),
               if (_showTip)
                 TextField(
                   controller: _tip,

@@ -138,7 +138,27 @@ class CartLine {
     this.extra = 0,
     this.vatType = 'standard',
     List<String>? modifierIds,
-  }) : modifierIds = modifierIds ?? [];
+    this.priceRule,
+    this.weight,
+    this.parentKey,
+    this.kind,
+  })  : modifierIds = modifierIds ?? [],
+        lineId = LocalStore.newId();
+
+  /// The order line's id (combo choices point to their combo line with it).
+  final String lineId;
+
+  /// Happy-hour or delivery-app price used (null: the menu price).
+  final String? priceRule;
+
+  /// Kilograms, for an item sold by weight.
+  final double? weight;
+
+  /// For a combo's choice: the combo line's [lineId].
+  final String? parentKey;
+
+  /// null for menu items; 'voucher' for a gift voucher sold (no menu item).
+  final String? kind;
 
   /// standard (15%), zero (zero-rated, 0%) or exempt (no VAT).
   final String vatType;
@@ -211,6 +231,10 @@ String methodLabel(dynamic m) {
       return 'EFT';
     case 'account':
       return 'On account';
+    case 'voucher':
+      return 'Gift voucher';
+    case 'delivery_app':
+      return 'Delivery app';
     default:
       return '$m';
   }
@@ -304,16 +328,22 @@ class OrderRepo {
   }
 
   static Map<String, dynamic> _itemRow(String orderId, CartLine l, String now, {bool added = false}) => {
-        'id': LocalStore.newId(),
+        'id': l.lineId,
         'order_id': orderId,
-        'product_id': l.productId,
+        'product_id': l.productId.isEmpty ? null : l.productId,
+        if (dbHas('order_items', 'price_rule')) ...{
+          if (l.priceRule != null) 'price_rule': l.priceRule,
+          if (l.weight != null) 'weight': l.weight,
+          if (l.parentKey != null) 'parent_item': l.parentKey,
+          if (l.kind != null) 'kind': l.kind,
+        },
         'name': l.name,
         'qty': l.qty,
         'unit_price': l.unitPrice,
         'notes': l.notes.trim().isEmpty ? null : l.notes.trim(),
         'modifier_ids': l.modifierIds,
         'vat_type': l.vatType,
-        'done': false,
+        'done': l.kind != null,
         'voided': false,
         'added_later': added,
         'created_at': now,
@@ -333,6 +363,7 @@ class OrderRepo {
     List<Map<String, dynamic>> payments = const [],
     int? guests,
     String? waiterId,
+    String? channel,
   }) async {
     final id = LocalStore.newId();
     final ref = await _nextRef();
@@ -358,6 +389,7 @@ class OrderRepo {
       'discount_reason': discount > 0 ? discountReason : null,
       if (discount > 0 && discountApproval != null) 'discount_approval': discountApproval,
       'paid': paidSoFar + tenderSlack >= t.total,
+      if (channel != null && channel.isNotEmpty && dbHas('orders', 'channel')) 'channel': channel,
       if (type == 'eat_in' && dbHas('orders', 'waiter_id')) ...{
         'waiter_id': waiterId ?? _me,
         if (guests != null) 'guests': guests,

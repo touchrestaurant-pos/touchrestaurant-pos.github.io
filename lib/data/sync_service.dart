@@ -203,6 +203,17 @@ class SyncService extends ChangeNotifier {
           await _pull('floor_tables');
         } catch (_) {}
       }
+      // Menu extras (combos, happy hour, vouchers) and reservations, only while their module is on.
+      final extras = <String>[
+        if (Modules.on('menu_extras')) ...['combo_groups', 'combo_options', 'price_rules', 'vouchers'],
+        if (Modules.on('reservations')) 'reservations',
+      ];
+      for (final t in extras) {
+        if (!full && t != 'vouchers' && t != 'reservations') continue;
+        try {
+          await _pull(t);
+        } catch (_) {}
+      }
       if (full) _lastFull = DateTime.now();
       if (!DbProfiles.isPostgres) _subscribe();
       lastSync = DateTime.now();

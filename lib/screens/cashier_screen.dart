@@ -17,6 +17,8 @@ import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import '../modules/floor_plan.dart';
 import '../modules/floor_plan_view.dart';
+import '../modules/menu_extras.dart';
+import '../modules/delivery.dart';
 import '../widgets/payment_dialog.dart';
 import '../customer_display/display_link.dart';
 import '../data/app_db.dart';
@@ -52,6 +54,13 @@ class _CashierScreenState extends State<CashierScreen> {
 
   /// Floor plan module: guests at the table being opened.
   int? _guests;
+
+  /// Delivery apps module: the app this order came from (null = in the store).
+  String? _channel;
+
+  /// Barcodes module: characters typed very fast (a scanner), finished by Enter.
+  final _scan = StringBuffer();
+  DateTime _scanAt = DateTime(2000);
 
   /// When set, the cart adds items to this unpaid order instead of a new one.
   String? _editingOrderId;
@@ -147,6 +156,29 @@ class _CashierScreenState extends State<CashierScreen> {
   }
 
   Future<void> _add(Map<String, dynamic> p, int left, {int qty = 1}) async {
+    // Menu extras: a combo asks for its choices. Barcodes: an item sold by weight asks the weight.
+    if (MenuExtras.isCombo(p['id'] as String)) {
+      for (var i = 0; i < qty; i++) {
+        if (!await _addCombo(p)) break;
+      }
+      return;
+    }
+    if (MenuExtras.barcodes && p['sold_by_weight'] == true) {
+      final kg = await MenuExtras.askWeight(context, p);
+      if (kg == null || !mounted) return;
+      setState(() {
+        _cart.add(CartLine(
+            productId: p['id'] as String,
+            name: '${p['name']} ${kg.toStringAsFixed(3)} kg',
+            price: round2(n(p['price']) * kg),
+            vatType: '${p['vat_type'] ?? 'standard'}',
+            weight: kg));
+        _lastProductId = p['id'] as String;
+      });
+      _scrollCartTo(p['id'] as String);
+      return;
+    }
+    final (price, rule) = MenuExtras.priceFor(p, channel: _channel);
     if (left < qty) {
       final go = await showDialog<bool>(
         context: context,
@@ -163,7 +195,9 @@ class _CashierScreenState extends State<CashierScreen> {
       if (go != true) return;
     }
     setState(() {
-      final i = _cart.indexWhere((l) => l.productId == p['id'] && l.notes.isEmpty && l.modifierIds.isEmpty);
+      final i = _cart.indexWhere((l) =>
+          l.productId == p['id'] && l.notes.isEmpty && l.modifierIds.isEmpty && l.priceRule == rule &&
+          l.weight == null && l.parentKey == null && l.kind == null);
       if (i >= 0) {
         _cart[i].qty += qty;
       } else {
@@ -171,12 +205,98 @@ class _CashierScreenState extends State<CashierScreen> {
             productId: p['id'] as String,
             name: p['name'] as String,
             qty: qty,
-            price: n(p['price']).toDouble(),
-            vatType: '${p['vat_type'] ?? 'standard'}'));
+            price: price,
+            vatType: '${p['vat_type'] ?? 'standard'}',
+            priceRule: rule));
       }
       _lastProductId = p['id'] as String;
     });
     _scrollCartTo(p['id'] as String);
+  }
+
+  /// Menu extras: a combo line and its choices (the choices follow the combo's quantity).
+  Future<bool> _addCombo(Map<String, dynamic> p) async {
+    final picks = await MenuExtras.pickCombo(context, p);
+    if (picks == null || !mounted) return false;
+    final (price, rule) = MenuExtras.priceFor(p, channel: _channel);
+    final main = CartLine(
+        productId: p['id'] as String,
+        name: p['name'] as String,
+        price: price,
+        vatType: '${p['vat_type'] ?? 'standard'}',
+        priceRule: rule ?? 'combo');
+    setState(() {
+      _cart.add(main);
+      for (final o in picks) {
+        final c = o['product'] as Map<String, dynamic>;
+        _cart.add(CartLine(
+            productId: c['id'] as String,
+            name: '  + ${c['name']}',
+            price: n(o['extra_price']).toDouble(),
+            vatType: '${c['vat_type'] ?? 'standard'}',
+            priceRule: 'combo',
+            parentKey: main.lineId));
+      }
+      _lastProductId = p['id'] as String;
+    });
+    _scrollCartTo(p['id'] as String);
+    return true;
+  }
+
+  /// After a cart line's quantity changed (or it was removed): its combo choices follow.
+  void _syncChildren(CartLine l) {
+    final kids = _cart.where((c) => c.parentKey == l.lineId).toList();
+    if (kids.isEmpty) return;
+    if (!_cart.contains(l)) {
+      _cart.removeWhere((c) => c.parentKey == l.lineId);
+      return;
+    }
+    for (final c in kids) {
+      c.qty = l.qty;
+    }
+  }
+
+  /// Delivery apps module: the cart's prices follow the app chosen.
+  void _setChannel(String? c) {
+    _channel = c;
+    if (c != null && c != 'own') _type = 'take_away';
+    if (c == 'own') _type = 'delivery';
+    final products = {for (final p in LocalStore.rows('products')) p['id']: p};
+    for (var i = 0; i < _cart.length; i++) {
+      final l = _cart[i];
+      final p = products[l.productId];
+      if (p == null || l.parentKey != null || l.weight != null || l.kind != null) continue;
+      if (MenuExtras.isCombo(l.productId)) continue;
+      final (price, rule) = MenuExtras.priceFor(p, channel: c);
+      _cart[i] = CartLine(
+          productId: l.productId,
+          name: l.name,
+          price: price,
+          qty: l.qty,
+          notes: l.notes,
+          extra: l.extra,
+          vatType: l.vatType,
+          modifierIds: l.modifierIds,
+          priceRule: rule);
+    }
+  }
+
+  /// Barcodes module: a scanned code adds its item.
+  void _scanned(String code) {
+    final p = MenuExtras.productByBarcode(code);
+    if (p == null) {
+      _toast('No menu item has the barcode $code. Add it under Menu > the item > Barcode.');
+      return;
+    }
+    if (_search.text.trim() == code) setState(() => _search.clear());
+    final inCart = _cart.where((l) => l.productId == p['id']).fold<int>(0, (s, l) => s + l.qty);
+    _add(p, (Catalog.canMakeAll()[p['id']] ?? 9999) - inCart);
+  }
+
+  Future<void> _sellVoucher() async {
+    final line = await MenuExtras.sellVoucher(context);
+    if (line == null || !mounted) return;
+    setState(() => _cart.add(line));
   }
 
   /// Keeps the line just added in view in a long order.
@@ -431,6 +551,7 @@ class _CashierScreenState extends State<CashierScreen> {
         // Floor plan module: after a table's order, back to the floor plan for the next table.
         if (FloorPlan.enabled && (_type == 'eat_in' || waiterPhone)) _view = 'tables';
         _guests = null;
+        _channel = null;
         _cart.clear();
         _type = 'take_away'; // back to the usual order type for the next customer
         _table.clear();
@@ -553,6 +674,7 @@ class _CashierScreenState extends State<CashierScreen> {
       discountApproval: _discountApproval,
       payments: payments,
       guests: _type == 'eat_in' ? _guests : null,
+      channel: Delivery.enabled ? _channel : null,
     );
     // Kitchen module: nothing for the kitchen (e.g. only drinks), so the order is handed over now.
     final skipsKitchen = Modules.on(Modules.kitchenItems) && !OrderRepo.itemsFor(id).any(Modules.forKitchen);
@@ -633,6 +755,23 @@ class _CashierScreenState extends State<CashierScreen> {
     if (e is! KeyDownEvent || !mounted) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     final k = e.logicalKey;
+    // Barcodes module: a scanner types the code very fast and ends with Enter.
+    if (MenuExtras.barcodes && !_searchFocus.hasFocus) {
+      final now = DateTime.now();
+      final ch = e.character;
+      if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+        final code = _scan.toString();
+        _scan.clear();
+        if (code.length >= 4 && now.difference(_scanAt).inMilliseconds < 150) {
+          _scanned(code);
+          return true;
+        }
+      } else if (ch != null && ch.length == 1 && RegExp(r'[0-9A-Za-z-]').hasMatch(ch)) {
+        if (now.difference(_scanAt).inMilliseconds > 150) _scan.clear();
+        _scan.write(ch);
+        _scanAt = now;
+      }
+    }
     if (k == LogicalKeyboardKey.f2) {
       setState(() => _view = 'menu');
       _searchFocus.requestFocus();
@@ -741,7 +880,7 @@ class _CashierScreenState extends State<CashierScreen> {
   }
 
   Widget _viewSwitch() {
-    final tables = n(companyRow()?['table_count'] ?? 12).toInt();
+    final tables = FloorPlan.enabled ? FloorPlan.tables().length : n(companyRow()?['table_count'] ?? 12).toInt();
     final open = _openOrders().length;
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Padding(
@@ -828,6 +967,12 @@ class _CashierScreenState extends State<CashierScreen> {
           onPressed: _showCancel,
           icon: const Icon(Icons.cancel_outlined, color: Brand.red),
         ),
+        if (MenuExtras.enabled)
+          IconButton(
+            tooltip: 'Sell a gift voucher',
+            onPressed: _sellVoucher,
+            icon: const Icon(Icons.card_giftcard, color: Brand.navy),
+          ),
       ]),
     );
   }
@@ -836,6 +981,10 @@ class _CashierScreenState extends State<CashierScreen> {
   List<Map<String, dynamic>> _searchHits() {
     final q = _search.text.trim().toLowerCase();
     if (q.isEmpty) return const [];
+    if (MenuExtras.barcodes) {
+      final byCode = MenuExtras.productByBarcode(q);
+      if (byCode != null) return [byCode];
+    }
     final words = q.split(RegExp(r'\s+'));
     return Catalog.products(null).where((p) {
       final name = '${p['name']} ${p['description'] ?? ''}'.toLowerCase();
@@ -1111,6 +1260,33 @@ class _CashierScreenState extends State<CashierScreen> {
                       ),
                     ),
                 ]),
+                if (Delivery.enabled && Delivery.channels.isNotEmpty && _type != 'eat_in') ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    ChoiceChip(
+                      label: const Text('In store'),
+                      selected: _channel == null,
+                      onSelected: (_) {
+                        _setChannel(null);
+                        refresh();
+                      },
+                    ),
+                    for (final c in Delivery.channels)
+                      ChoiceChip(
+                        label: Text(Delivery.names[c]!),
+                        selected: _channel == c,
+                        onSelected: (_) {
+                          _setChannel(c);
+                          refresh();
+                        },
+                      ),
+                  ]),
+                ],
+                if (MenuExtras.rulesOnNow().isNotEmpty && _channel == null) ...[
+                  const SizedBox(height: 6),
+                  Text('Now on: ${MenuExtras.rulesOnNow().join(', ')}',
+                      style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w800)),
+                ],
                 if (_type == 'eat_in') ...[
                   const SizedBox(height: 8),
                   // A gentle reminder, not a block: the order can still be sent without a table.
@@ -1225,6 +1401,7 @@ class _CashierScreenState extends State<CashierScreen> {
                       ),
                       onDismissed: (_) {
                         _cart.remove(l);
+                        _syncChildren(l);
                         if (_discount > _itemsTotal) _discount = _itemsTotal;
                         refresh();
                       },
@@ -1244,6 +1421,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                   onTap: () {
                                     l.qty--;
                                     if (l.qty <= 0) _cart.remove(l);
+                                    _syncChildren(l);
                                     if (_discount > _itemsTotal) _discount = _itemsTotal;
                                     refresh();
                                   },
@@ -1259,6 +1437,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                   label: 'One more',
                                   onTap: () {
                                     l.qty++;
+                                    _syncChildren(l);
                                     _lastProductId = l.productId;
                                     refresh();
                                   },
@@ -1921,6 +2100,8 @@ class _OpenOrdersDialog extends StatefulWidget {
 class _OpenOrdersDialogState extends State<_OpenOrdersDialog> {
   Future<void> _pay(Map<String, dynamic> o) async {
     final id = o['id'] as String;
+    await MenuExtras.maybeAddServiceCharge(context, id);
+    if (!mounted) return;
     var balance = OrderRepo.balance(id);
     while (balance > 0.005) {
       final got = await showPaymentDialog(context, balance, alreadyPaid: OrderRepo.paidAmount(id));

@@ -11,6 +11,8 @@ import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../theme.dart';
 import 'import_export.dart';
+import '../modules/menu_extras.dart';
+import '../modules/menu_extras_screens.dart';
 
 
 Future<bool> _online(BuildContext context, Future<void> Function() action) async {
@@ -406,6 +408,10 @@ class _MenuScreenState extends State<MenuScreen> {
     bool active = p?['active'] != false;
     bool kitchen = p?['send_to_kitchen'] != false;
     String vatType = '${p?['vat_type'] ?? 'standard'}';
+    final barcode = TextEditingController(text: '${p?['barcode'] ?? ''}');
+    final allergens = <String>{...MenuExtras.allergensOf(p ?? const {})};
+    bool byWeight = p?['sold_by_weight'] == true;
+    final extrasReady = dbHas('products', 'allergens');
     final media = MediaDraft('products', p?['id'] as String?);
     final ok = await showDialog<bool>(
       context: context,
@@ -467,6 +473,41 @@ class _MenuScreenState extends State<MenuScreen> {
                       subtitle: const Text('Switch off for items such as drinks that are handed over at the till'),
                       value: kitchen,
                       onChanged: (v) => set(() => kitchen = v)),
+                if (extrasReady && MenuExtras.barcodes) ...[
+                  TextField(controller: barcode, decoration: const InputDecoration(labelText: 'Barcode (scan or type it)')),
+                  SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Sold by weight'),
+                      subtitle: const Text('The price above is per kg; the till asks the weight'),
+                      value: byWeight,
+                      onChanged: (v) => set(() => byWeight = v)),
+                ],
+                if (extrasReady) ...[
+                  const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 8, bottom: 4),
+                        child: Text('Allergens (shown on the till when the item is held down)',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                      )),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final a in MenuExtras.allergenList)
+                      FilterChip(
+                        label: Text(a),
+                        selected: allergens.contains(a),
+                        onSelected: (on) => set(() => on ? allergens.add(a) : allergens.remove(a)),
+                      ),
+                  ]),
+                ],
+                if (p != null && MenuExtras.enabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => ComboEditor(product: p))),
+                      icon: const Icon(Icons.fastfood_outlined),
+                      label: Text(MenuExtras.isCombo(p['id'] as String) ? 'Meal deal choices (set up)' : 'Make this a meal deal (choices)'),
+                    ),
+                  ),
                 MediaEditor(
                     draft: media,
                     pictureHint: 'Shown on the till button when "Show pictures on the till" is on in Settings.'),
@@ -490,6 +531,11 @@ class _MenuScreenState extends State<MenuScreen> {
       'active': active,
       'vat_type': vatType,
       if (Modules.on(Modules.kitchenItems)) 'send_to_kitchen': kitchen,
+      if (extrasReady) 'allergens': allergens.toList(),
+      if (extrasReady && MenuExtras.barcodes) ...{
+        'barcode': barcode.text.trim().isEmpty ? null : barcode.text.trim(),
+        'sold_by_weight': byWeight,
+      },
     };
     await _online(context, () async {
       if (p == null) {

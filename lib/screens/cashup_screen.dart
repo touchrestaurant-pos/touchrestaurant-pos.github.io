@@ -12,6 +12,7 @@ import '../receipt/download_file.dart';
 import 'package:printing/printing.dart';
 import 'till_screen.dart' show tillCategories;
 import '../theme.dart';
+import '../modules/owner_summary.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
 import '../modules/modules.dart';
@@ -447,6 +448,24 @@ class _CashUpScreenState extends State<CashUpScreen> {
       await AppDb.rpc('close_day', params: {'p_date': _d(_day)});
       await _load();
       await _showClose();
+      // Owner's daily summary module: offer to send the day to the owner on WhatsApp.
+      if (OwnerSummary.enabled && OwnerSummary.ownerPhone.isNotEmpty && mounted) {
+        final send = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Send the day\'s summary to the owner?'),
+            content: const Text('WhatsApp opens with the summary ready; press send there.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Open WhatsApp')),
+            ],
+          ),
+        );
+        if (send == true) {
+          final err = await OwnerSummary.sendWhatsApp(_day);
+          if (err != null) _say(err);
+        }
+      }
     } on PostgrestException catch (e) {
       _say(e.message);
     } catch (e) {
