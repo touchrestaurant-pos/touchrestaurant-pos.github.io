@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'dart:typed_data';
+
+import '../data/logo_colors.dart';
+import '../data/logo_store.dart';
+import '../data/repo.dart';
 import '../modules/modules.dart';
 import '../theme.dart';
 
@@ -71,6 +77,46 @@ class _ThemeCardState extends State<ThemeCard> {
     }
   }
 
+  bool _reading = false;
+
+  /// Takes the main and accent colour from the company logo (the colours are only filled in below;
+  /// nothing changes until "Use these colours" is pressed).
+  Future<void> _fromLogo() async {
+    final url = '${companyRow()?['logo_url'] ?? ''}';
+    if (url.isEmpty) {
+      setState(() => _note = 'There is no logo yet. Upload one under Company details above, then try again.');
+      return;
+    }
+    setState(() {
+      _reading = true;
+      _note = null;
+    });
+    Uint8List? bytes = LogoStore.bytesOf(url);
+    if (bytes == null && url.startsWith('http')) {
+      try {
+        bytes = (await NetworkAssetBundle(Uri.parse(url)).load('')).buffer.asUint8List();
+      } catch (_) {}
+    }
+    LogoColors? c;
+    if (bytes != null) c = await LogoColors.fromBytes(bytes);
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      if (c == null) {
+        _note = bytes == null
+            ? 'The logo could not be read just now (a logo kept online needs internet).'
+            : 'No clear colours were found in the logo. Pick colours below instead.';
+        return;
+      }
+      _main = c.primary;
+      _accent = c.accent ?? Palette.standard.gold.toARGB32();
+      _syncHex();
+      _note = c.accent == null
+          ? 'The logo has one main colour, so the accent is the standard gold. Check the preview, then press "Use these colours".'
+          : 'Colours taken from your logo. Check the preview, then press "Use these colours".';
+    });
+  }
+
   Widget _swatch(int color, bool selected, VoidCallback onTap) => InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -136,6 +182,12 @@ class _ThemeCardState extends State<ThemeCard> {
           Text(AppTheme.instance.id == 'custom' ? 'Your own colours (in use)' : 'Or pick your own colours',
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _reading ? null : _fromLogo,
+            icon: const Icon(Icons.image_search_outlined),
+            label: Text(_reading ? 'Reading the logo...' : 'Use colours from my logo'),
+          ),
+          const SizedBox(height: 10),
           Text('Main colour (top bar, headings)', style: TextStyle(color: Brand.muted, fontSize: 12)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
