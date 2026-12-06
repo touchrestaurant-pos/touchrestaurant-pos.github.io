@@ -14,6 +14,7 @@ import '../receipt/receipt_service.dart';
 import '../theme.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
+import '../platform/cash_drawer_service.dart';
 
 
 const _backupTables = [
@@ -280,6 +281,7 @@ class _AdminToolsState extends State<AdminTools> {
             setState(() {});
           },
         ),
+        _DrawerRow(),
         Row(children: [
           const Expanded(child: Text('Slip paper')),
           DropdownButton<int>(
@@ -394,6 +396,54 @@ class _AdminToolsState extends State<AdminTools> {
           TextButton(onPressed: _clearErrors, child: const Text('Clear the list')),
         ],
       ]),
+    ]);
+  }
+}
+
+
+/// Cash drawer on this till: opens when cash is taken (needs the drawer plugged into the slip printer).
+class _DrawerRow extends StatefulWidget {
+  @override
+  State<_DrawerRow> createState() => _DrawerRowState();
+}
+
+class _DrawerRowState extends State<_DrawerRow> {
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('Cash drawer')),
+        DropdownButton<String>(
+          value: CashDrawer.mode,
+          items: const [
+            DropdownMenuItem(value: 'off', child: Text('None / opens by itself')),
+            DropdownMenuItem(value: 'pin2', child: Text('Open on cash (standard)')),
+            DropdownMenuItem(value: 'pin5', child: Text('Open on cash (pin 5)')),
+          ],
+          onChanged: (v) async {
+            await CashDrawer.setMode(v ?? 'off');
+            setState(() {});
+          },
+        ),
+        if (CashDrawer.on)
+          TextButton(
+            onPressed: () async {
+              final m = await CashDrawer.test();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+            },
+            child: const Text('Test'),
+          ),
+      ]),
+      const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text(
+          'For a drawer plugged into the slip printer. It opens when cash is taken, with no internet needed. '
+          'If the printer driver is already set to open the drawer, leave this on "None" so it does not open twice. '
+          'If it does not open, try "pin 5".',
+          style: TextStyle(color: Brand.muted, fontSize: 12),
+        ),
+      ),
     ]);
   }
 }

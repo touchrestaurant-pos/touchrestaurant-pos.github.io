@@ -118,6 +118,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         final all = (fromServer ? _server! : LocalStore.rows('orders').toList())
           ..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
         final shown = all.where((o) {
+          if (o['merged_into'] != null) return false; // a bill joined into another one is not a sale of its own
           final term = _search.trim().toLowerCase();
           if (term.isNotEmpty &&
               !'${o['order_ref']}'.toLowerCase().contains(term) &&

@@ -6,6 +6,7 @@ import '../auth/auth_service.dart';
 import 'db_profiles.dart';
 import 'local_store.dart';
 import '../modules/modules.dart';
+import '../platform/cash_drawer_service.dart';
 
 num n(dynamic v) => num.tryParse('$v') ?? 0;
 
@@ -407,7 +408,12 @@ class OrderRepo {
     return id;
   }
 
-  static Future<void> _savePayment(String orderId, Map<String, dynamic> p) =>
+  static Future<void> _savePayment(String orderId, Map<String, dynamic> p) async {
+    await _insertPayment(orderId, p);
+    if (p['method'] == 'cash' && n(p['amount']) > 0) CashDrawer.openForCash();
+  }
+
+  static Future<void> _insertPayment(String orderId, Map<String, dynamic> p) =>
       LocalStore.insert('payments', {
         'id': LocalStore.newId(),
         'order_id': orderId,
