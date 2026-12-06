@@ -1,107 +1,32 @@
-RESTOPOS UPGRADE  -  version 2026.12.5 (build of 5 December 2026)
-==================================================================
+RESTOPOS - UPDATE A STORE TO VERSION {{VERSION}}  (build of {{BUILT}})
+==========================================================================
+Sales, settings and the database are kept. The database updates itself the first time the new app
+connects (only additions - nothing is removed).
 
-Use this on stores that already run an older RestoPOS (any earlier build).
-Sales, menu, stock, staff, settings and the database are NOT deleted. The database brings itself
-up to date the first time the new app connects to it - there is nothing to run on the server.
-Changes still waiting on a till (not yet sent) are kept through the upgrade.
+EASIEST (stores on version 2026.12.6 or later)
+  Settings > Licence, tills & updates > "Load an update file" > choose RestoPOS-Update-{{VERSION}}.zip.
+  Every till shows "Update ready" > Install now. Server PC first, the tills the same day.
 
-Best done outside trading hours. Upgrade ALL PCs in the store on the same day.
-Allow about 10 minutes for the server PC and 2 minutes for each till.
+BY HAND (stores on an older version, or if the above is not possible)
+  1. On the SERVER PC: BACKUP-FIRST\Backup-Database.bat (keep the backup file safe).
+  2. Close RestoPOS on the PC (also the customer display window).
+  3. Right-click the ZIP > Extract All, then double-click Update-App.bat. The old app is kept in
+     C:\RestoPOS-old\<date>; Go-Back-To-Old-Version.bat puts it back.
+  4. Open RestoPOS on the SERVER PC first and sign in once (the database updates itself), then
+     update every till the same day.
 
+NEW IN THIS VERSION
+  - Setup wizard for new stores, ready-made menus, menu/stock/supplier import from Excel
+  - Licences with a till limit, modules per licence, lock to one store, grace days; the key pasted on
+    one till reaches every till; list of tills with their versions
+  - Floor plan and table management: guests, waiter, value, time and status per table; transfer,
+    join and combine tables; split bills and move items; waiter devices; reservations
+  - Owner's daily summary (WhatsApp / email), meal deals, happy hour, gift vouchers, service charge,
+    allergens, barcodes and weighed items, delivery apps with own prices and commission report,
+    full tax invoice on A4, Sage/Xero journal export, head office for several stores
+  - Health & support screen, support file, remote help, training mode, power-cut notice
+  - Encrypted second backup copy, standby server, updates through the store database
 
-STEP 1 - BACK UP FIRST (server PC)
-----------------------------------
-1. Copy this ZIP to the server PC (USB stick is fine) and right-click it > Extract All.
-2. Open the folder BACKUP-FIRST and double-click  Backup-Database.bat
-3. Type the PostgreSQL password. Wait for "OK - saved ...".
-4. Copy that file (Documents\RestoPOS Backups\restopos_<date>.backup) to a USB stick.
-Do not carry on if the backup failed.
-
-
-STEP 2 - UPGRADE THE SERVER PC FIRST
-------------------------------------
-1. Close RestoPOS completely on the server PC (also the customer display window if there is one).
-2. In the extracted folder double-click  Update-App.bat
-   (If Windows says "Windows protected your PC": More info > Run anyway.)
-3. Wait for "RestoPOS is updated", then press any key.
-4. Open RestoPOS from the desktop shortcut and sign in as the ADMIN.
-   The first start can take up to a minute while the database updates itself. Let it finish.
-5. Check it worked (see "How to check it worked" below).
-
-
-STEP 3 - UPGRADE EVERY TILL
----------------------------
-On each other PC that uses RestoPOS:
-1. Copy and extract the ZIP (or run it from the USB stick after extracting).
-2. Close RestoPOS on that PC.
-3. Double-click  Update-App.bat , wait for "RestoPOS is updated", press any key.
-4. Open RestoPOS and sign in as normal.
-The old app is kept in C:\RestoPOS-old on every PC, so you can always go back.
-If a PC shows the License screen, paste the store's license key and press Save license key.
-
-
-HOW TO CHECK IT WORKED
-----------------------
-- Settings shows "RestoPOS version 2026.12.5" under the title. (Older builds show no version
-  there - that is how you can tell a PC still needs the upgrade.)
-- RestoPOS now opens FULL SCREEN. Esc asks to leave full screen; F11 goes back.
-- Settings has five tabs: Company, Receipts, This till & screens, Modules, Backups & tools.
-- Settings > Modules lists 10 modules, all OFF.
-- Cash-up has "One total / Notes & coins" counting and a card machine total box.
-
-
-STEP 4 - AFTER THE UPGRADE (admin, once)
-----------------------------------------
-1. Switch on the modules the store wants: Settings > Modules (all are off until you choose).
-2. Set up the nightly backup: switch on "Nightly backup" in Settings > Modules, then on the SERVER
-   PC: Settings > Backups & tools > Choose (a USB stick or second drive) > Back up now.
-3. Touch-screen tills: Settings > This till & screens > On-screen keyboard.
-   Till with a customer screen: "This PC has a customer display" on - it opens on the second
-   monitor whenever the till starts.
-
-
-WHAT IS NEW SINCE THE 3 DECEMBER BUILD
---------------------------------------
-- Settings in tabs, and 10 optional modules the admin can switch on or off:
-  blind cash-up, kitchen or not per item (drinks off the kitchen screen), busy tables and richer
-  open orders, fuller dashboard, purchase order suggestions, nightly backup with a warning,
-  staff clock-in / hours / wages expense, card machine slip details, whole units for pieces,
-  WhatsApp receipts and a loyalty stamp card (refunds and voids take stamps back).
-- Cash-up: count by notes and coins or one total, card machine total check, float filled in,
-  recount replaces the earlier count, past cash-ups by date range with totals and CSV download.
-- Kitchen screen redesign: tickets sized to the screen, NEW badge, late orders flash red after
-  10 minutes, ready-for-collection strip, average time.
-- Touch screens: built-in on-screen keyboard, full screen on the main monitor, customer display
-  on the second monitor, Esc / F11 for full screen.
-- Print a purchase order or a goods received voucher (GRV) from the list or inside it.
-- The logo is stored in the database, so every till shows it.
-- Signing out while clocked in asks one question.
-- Safer syncing: a sale that clashes with another (e.g. the same order number twice) is listed
-  as "not saved" instead of disappearing; module switches changed on two tills never undo each other.
-
-
-IF SOMETHING GOES WRONG
------------------------
-- Go back to the previous version: close RestoPOS and double-click Go-Back-To-Old-Version.bat.
-  Sales are not affected. The database keeps its new tables and columns; the older app still
-  works with it, it just does not show the new features.
-- "Copying failed": right-click Update-App.bat > Run as administrator.
-- RestoPOS will not open at all: the PC may need the Microsoft Visual C++ runtime.
-  Update-App.bat opens the download for you when it is missing.
-- "Database not connected": tap "Database: ..." at the bottom of the sign-in screen and check the
-  server address (pencil to edit), or run Test-Server-Connection.bat from the install kit.
-- To put the whole database back as it was: pgAdmin 4 > right-click restopos > Restore, and pick
-  the backup file from step 1.
-
-Note: this kit is for stores whose database is on a store PC. A store on "Online (cloud)" also
-needs its online database updated by us first - ask before updating those PCs.
-
-
-WHAT IS IN THIS FOLDER
-----------------------
-  READ-ME-FIRST.txt               these steps
-  BACKUP-FIRST\Backup-Database.bat  full database backup (step 1, server PC)
-  Update-App.bat                  installs the new app, keeps the old one in C:\RestoPOS-old
-  Go-Back-To-Old-Version.bat      puts the previous app back
-  RestoPOS\                       the new RestoPOS Windows app
+AFTER UPDATING
+  - Settings > Health & support: run the health check.
+  - Licence keys: old keys keep working. New keys (RPOS2-) can limit tills and modules.

@@ -1,185 +1,104 @@
-RESTOPOS - NEW CLIENT INSTALL
-=============================
-Version 2026.12.5  (build of 5 December 2026)
+RESTOPOS - NEW STORE INSTALL
+============================
+Version {{VERSION}}  (build of {{BUILT}})
 
-Which version is a PC running? Settings shows it under the title, e.g.
-"RestoPOS version 2026.12.5 - built 5 December 2026".
-
-One PC in the store is the SERVER: it holds the database (PostgreSQL 17).
-Every till connects to that PC over the store network. The server PC can also be a till.
-Everything runs inside the store: no internet is needed to sell, take payments or cash up.
+One PC in the store is the SERVER: it keeps the store database (PostgreSQL 17). Every till connects
+to it over the store network (cable or Wi-Fi). The server PC can also be a till. Selling, payments,
+the kitchen screen and cash-ups need NO internet.
 
 Before you start: right-click the ZIP > Extract All. Do not run anything from inside the ZIP.
 
 You need:
-  - Windows 10 or 11, 64-bit, on every PC
-  - All PCs on the same store network (same router / Wi-Fi)
-  - The store's LICENSE KEY (one key, pasted once on each PC)
-  - About 30 minutes for the server PC and 5 minutes for each extra till
+  - Windows 10 or 11, 64-bit, on every PC (waiter phones/tablets: the Android app)
+  - All PCs on the same store network (same router)
+  - The store's LICENCE KEY (pasted once on any PC - every till picks it up)
+  - About 20 minutes for the server PC and 5 minutes per till
 
 
-STEP 1 - SERVER PC: INSTALL POSTGRESQL 17
-------------------------------------------
-Download PostgreSQL 17 for Windows (postgresql.org > Download > Windows) and install it with all
-the defaults. Choose a password and WRITE IT DOWN (setup, backups and every till need it).
-Leave the port at 5432. At the end, untick "Launch Stack Builder".
+STEP 1 - SERVER PC
+------------------
+1. Double-click RestoPOS-Setup.bat, choose Yes when Windows asks, and type 1.
+2. If PostgreSQL is not installed yet:
+     - with the PostgreSQL installer in the "installers" folder, setup installs it by itself:
+       choose the database password when asked and WRITE IT DOWN;
+     - otherwise the download page opens: install PostgreSQL 17 with the defaults (write the
+       password down, untick Stack Builder at the end), then press Enter in the setup window.
+3. Setup creates the blank store database, lets the tills connect (PostgreSQL + Windows Firewall),
+   installs the app, connects it, and offers to open RestoPOS when Windows starts (say Yes on the
+   server PC: the nightly backup and the owner's summary run from it).
+4. IMPORTANT: if setup says the address comes from DHCP, reserve that IP for the server PC in the
+   router (or give it a fixed IP), otherwise the tills lose the server after a router restart.
 
 
-STEP 2 - SERVER PC: CREATE THE DATABASE
+STEP 2 - FIRST START (on the server PC)
 ---------------------------------------
-1. Open the folder 1-SERVER-PC and double-click  Setup-Server.bat
-2. Click Yes when Windows asks for permission.
-3. Type the PostgreSQL password from step 1.
-
-It creates a new BLANK "restopos" database (no menu, no stock, no sales, VAT 15%, currency ZAR,
-all optional modules off, one login: admin / 1234), lets the tills connect (PostgreSQL setting +
-Windows Firewall), tests it, and saves "RestoPOS - Till connection details.txt" on the desktop
-with this PC's IP address.
-If a "restopos" database already exists on the PC it is left exactly as it is.
-
-IMPORTANT: if setup says the address comes from DHCP, reserve that IP for the server PC in the
-router (or give the PC a fixed IP). Otherwise the address can change after a power cut and the
-tills will stop connecting.
+1. Open RestoPOS. Paste the licence key.
+2. Sign in:  admin / 1234.  The SETUP WIZARD opens: business name and address, VAT number, logo,
+   a ready-made menu to start from (coffee shop, takeaway, restaurant, bar, bakery - or your own),
+   tables, ways to pay, optional extras, and a NEW ADMIN PASSWORD.
+3. Staff: add each person with their own sign-in and PIN.
+4. Your own menu: Menu > Import / export > download the template, fill it in Excel, import it.
+   Stock items and suppliers import the same way (Stock > Import / export).
 
 
-STEP 3 - EVERY PC: INSTALL THE APP
-----------------------------------
-On every PC that will use RestoPOS (the server PC too, if it is also a till):
-1. Open the folder 2-ALL-PCS and double-click  Install-App.bat
-2. It copies RestoPOS to C:\RestoPOS and puts a "RestoPOS" shortcut on the desktop.
-3. If it says the Microsoft Visual C++ runtime is missing it opens the Microsoft download:
-   run vc_redist.x64.exe, then carry on.
-If Windows shows "Windows protected your PC": More info > Run anyway.
+STEP 3 - EACH TILL
+------------------
+Double-click RestoPOS-Setup.bat on the till and type 2. Setup installs the app, FINDS THE SERVER
+on the network by itself, asks the database password once and connects. Open RestoPOS - done.
+(By hand: sign-in screen > Database > Add local database > the radar button finds the server.)
 
 
-STEP 4 - EVERY PC: CONNECT RESTOPOS TO THE SERVER
---------------------------------------------------
-1. Open RestoPOS. It opens FULL SCREEN (see "Touch screens and second monitors" below).
-   If it asks for the license key, paste it and press Save license key.
-2. The sign-in screen says "This device is not connected to a database yet."
-   Click  Choose the database  (nothing is pre-selected).
-3. Click  Add local database  and fill in:
-      Name           Main store
-      Host           the server PC's IP address from step 2, e.g. 192.168.1.10
-                     (on the server PC itself type 127.0.0.1)
-      Port           5432
-      Database name  restopos
-      Username       postgres
-      Password       the PostgreSQL password from step 1
-4. Click Save. TAP the "Main store" entry so it is selected (filled circle), then click Done.
-5. The app says "Close the app completely and open it again". Do that.
-6. The sign-in screen now says "Database: Main store".
-
-Typed something wrong? In the same list, tap the pencil next to the entry to correct it,
-or the red bin to remove it and add it again. Nothing on the server is deleted by this.
+OPTIONAL MODULES (Settings > Modules)
+------------------------------------
+Every module is off until an admin switches it on (and is included in the licence). All work offline.
+  Blind cash-up · Kitchen or not per item · Busy tables · Fuller dashboard · Purchase order suggestions
+  Nightly backup (+ encrypted second copy) · Staff clock-in and hours · Card machine details
+  Whole units · WhatsApp receipts and loyalty
+  Floor plan and table management (Settings > Floor plan: draw the tables; transfer, join, combine,
+     split bills, move items between bills; waiter devices)
+  Owner's daily summary (WhatsApp at closing, or email by itself at a set time)
+  Meal deals, happy hour prices, gift vouchers, service charge, allergens
+  Barcodes and items sold by weight · Delivery apps (Uber Eats, Mr D, Bolt Food: own prices,
+     commission report) · Reservations · Sage / Xero export · Head office for several stores
 
 
-STEP 5 - FIRST SIGN-IN AND SETTINGS (once, on any PC)
------------------------------------------------------
-1. Sign in:   Username  admin     Password  1234
-2. Change that password straight away: account icon (top right) > Change my password.
-3. Settings (left menu, under ADMIN) has five tabs:
-      Company              company name, trading name, phone, email, address, VAT number
-                           (blank if not VAT registered), logo, payment methods (cash / card / EFT).
-      Receipts             receipt designer. If VAT registered, switch ON "Show our VAT number on
-                           the customer slip" so slips print as TAX INVOICE.
-      This till & screens  per-PC settings: full screen, on-screen keyboard, customer display,
-                           pictures on buttons.
-      Modules              optional features (step 6).
-      Backups & tools      the nightly backup (step 7) and admin tools.
-   Press Save changes after changing the Company or Receipts tab.
-4. Staff: add each cashier / manager with their own username and password (and a PIN for
-   quick sign-in).
-5. Menu and Stock: add categories, menu items, prices, stock items, recipes and suppliers.
+BACKUPS - do not skip this
+--------------------------
+Settings > Modules: Nightly backup ON. Then on the SERVER PC: Settings > Backups & tools:
+  - backup folder (USB stick or second drive) and time;
+  - SECOND COPY: a OneDrive/Google Drive/Dropbox folder or a second USB stick, with a password so
+    the copy is encrypted. "Open an encrypted backup" turns a .rpbk back into a normal backup.
+Restore: pgAdmin 4 > right-click the restopos database > Restore.
 
 
-STEP 6 - OPTIONAL MODULES (Settings > Modules)
-----------------------------------------------
-Every module is OFF until an admin switches it on, and can be switched off again at any time
-(nothing already saved is deleted). They apply to every till and work without internet.
-  Blind cash-up              staff count the drawer without seeing what it should hold
-  Kitchen or not, per item   keep drinks etc. off the kitchen screen and kitchen slip
-  Busy tables and open orders  table picker shows busy tables; richer open-orders list
-  Fuller dashboard           today vs last week, sales by hour, top sellers, low stock, unpaid
-  Purchase order suggestions one tap fills a purchase order from sales and minimum levels
-  Nightly backup             automatic backup to a USB stick or second drive (step 7)
-  Staff clock-in and hours   clock in/out, hours per person, wages booked as an expense
-  Card machine details       slip number, card type and last 4 digits saved with card payments
-  Whole units for pieces     items counted in pieces stay whole numbers
-  WhatsApp receipts and loyalty card   receipt by WhatsApp/SMS; stamp card with a reward
+STANDBY SERVER (optional, recommended for busy stores)
+------------------------------------------------------
+A second PC keeps a live copy of the store database. If the server PC dies, the store carries on.
+  1. On the SERVER PC: 3-TOOLS\standby\Enable-Standby-On-Server.bat (choose a standby link password)
+  2. On the second PC (PostgreSQL 17 installed): RestoPOS-Setup.bat > 3
+  3. On every till: sign-in screen > Database > pencil > "Standby server address" = the second PC
+  If the server PC dies: on the standby PC run 3-TOOLS\standby\Promote-Standby.bat. The tills move
+  to it by themselves. 3-TOOLS\standby\Standby-Status.bat shows how up to date the copy is.
 
 
-STEP 7 - BACKUPS (server PC)  -  do not skip this
---------------------------------------------------
-Automatic (recommended):
-  1. Settings > Modules: switch on "Nightly backup".
-  2. On the SERVER PC: Settings > Backups & tools > Choose a folder on a USB stick or second
-     drive, pick the time (default 23:00) and how many copies to keep. Press "Back up now" once
-     to test it. If the PC is off at backup time, the copy is made when RestoPOS opens again.
-     Every till shows a warning when no backup was made for 2 days.
-By hand: run 3-TOOLS\Backup-Database.bat (saves to Documents\RestoPOS Backups on the server PC).
-Keep a copy off the PC - a backup on the same PC is lost if the PC dies.
-To restore: pgAdmin 4 (installed with PostgreSQL) > right-click the restopos database > Restore.
+UPDATES LATER
+-------------
+Settings > Licence, tills & updates > "Load an update file" (the RestoPOS-Update-x.zip you are sent).
+Every till then shows "Update ready" - Install now. Update the server PC first, the tills the same day.
+"Go back to the previous version" undoes an update on that till.
 
 
-TOUCH SCREENS AND SECOND MONITORS
----------------------------------
-- RestoPOS opens full screen on the main monitor (no title bar or taskbar).
-  Press Esc to leave full screen (it asks first); press F11 to go back.
-  To stop it opening full screen: Settings > This till & screens > "Open full screen" off.
-- On-screen keyboard: Settings > This till & screens > On-screen keyboard
-  ("When a box is tapped by finger", "Always" or "Off").
-- Customer display on the second monitor: Settings > This till & screens >
-  "This PC has a customer display" on. It opens on the second screen whenever the till starts
-  ("Show it now" opens it straight away).
-
-
-TOOLS (folder 3-TOOLS)
-----------------------
-  Show-Server-IP.bat          on the server: shows the IP address to type into the tills
-  Test-Server-Connection.bat  on a till: tells you whether the server can be reached on port 5432
-  Backup-Database.bat         on the server: full database backup by hand
-
-
-LICENSE KEY
------------
-RestoPOS asks for the license key the first time it opens and again when the license runs out.
-For the last 14 days a yellow warning shows; on the sign-in screen tap "License ends in N days"
-to paste a new key. Data is never touched when a license ends - the till opens again once a valid
-key is saved.
+HELP AND SUPPORT
+----------------
+Settings > Health & support: health check, "Save a support file" (send it to your supplier),
+remote help (AnyDesk), and TRAINING MODE (practice sales that are never recorded).
+Settings > Licence, tills & updates: the store code, the licence, and every till with its version.
 
 
 TROUBLESHOOTING
 ---------------
-"Database not connected" on a till:
-  1. Is the server PC switched on and on the same network?
-  2. Run Test-Server-Connection.bat on the till.
-  3. On the server run Show-Server-IP.bat - did the IP address change? If so, tap
-     "Database: ..." on the sign-in screen, pencil next to the entry, type the new address, Save.
-  4. On the server open Services and check "postgresql-x64-17" is Running.
-  5. Run Setup-Server.bat again on the server - it re-checks the network settings safely.
-
-RestoPOS does not open at all:
-  Install the Microsoft Visual C++ runtime: https://aka.ms/vs/17/release/vc_redist.x64.exe
-
-Stuck in full screen / cannot see the taskbar:
-  Press Esc and choose "Leave full screen". F11 goes back to full screen.
-
-Setup-Server.bat says the password is wrong:
-  It is the password typed while installing PostgreSQL (step 1), not the RestoPOS admin password.
-
-Working directly with the database:
-  pgAdmin 4 is installed with PostgreSQL. Add a server: Host 127.0.0.1, Port 5432,
-  Username postgres, the PostgreSQL password. The data is in Databases > restopos.
-
-
-WHAT IS IN THIS FOLDER
-----------------------
-  1-SERVER-PC\Setup-Server.bat          run once on the server PC (step 2)
-  1-SERVER-PC\setup\Setup-Server.ps1    the setup itself (started by the .bat)
-  1-SERVER-PC\sql\local_setup.sql       RestoPOS tables, functions and default settings
-  1-SERVER-PC\sql\clean_defaults.sql    clears sample data so the database starts blank;
-                                        refuses to run if any sales exist
-  2-ALL-PCS\Install-App.bat             installs the app on a PC (step 3)
-  2-ALL-PCS\RestoPOS\                   the RestoPOS Windows app
-  3-TOOLS\                              IP, connection test and backup tools
+"Database not connected" on a till: is the server PC on? Run 3-TOOLS\Test-Server-Connection.bat on the
+  till; on the server run 3-TOOLS\Show-Server-IP.bat - if the address changed, sign-in screen >
+  Database > pencil > new address.
+RestoPOS does not open: install the Microsoft Visual C++ runtime (https://aka.ms/vs/17/release/vc_redist.x64.exe).
+Stuck in full screen: Esc > Leave full screen (F11 goes back).
