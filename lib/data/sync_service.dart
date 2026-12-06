@@ -197,8 +197,8 @@ class SyncService extends ChangeNotifier {
           // a database without the modules update yet: never let this stop the rest of the sync
         }
       }
-      // Floor plan tables (a database without that update yet just skips it).
-      if (full) {
+      // Floor plan tables (small; every sync while the module is on). A database without that update skips it.
+      if (full || Modules.on('floor_plan')) {
         try {
           await _pull('floor_tables');
         } catch (_) {}
