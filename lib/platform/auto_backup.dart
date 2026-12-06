@@ -7,6 +7,7 @@ import '../data/app_db.dart';
 import '../data/db_profiles.dart';
 import '../data/local_store.dart';
 import '../modules/modules.dart';
+import 'backup_crypto.dart';
 
 /// Backups module: a full copy of the store database every night, made by the PC it is set up on
 /// (normally the server PC, which has the PostgreSQL tools), into a folder of your choice such as a
@@ -27,6 +28,52 @@ class AutoBackup extends ChangeNotifier {
   String get time => '${LocalStore.getMeta('backup_time') ?? '23:00'}';
   int get keep => int.tryParse('${LocalStore.getMeta('backup_keep') ?? 14}') ?? 14;
   DateTime? get lastOnThisPc => DateTime.tryParse('${LocalStore.getMeta('backup_last') ?? ''}');
+
+  /// A second copy somewhere else: a cloud-synced folder (OneDrive, Google Drive, Dropbox) or a
+  /// second USB stick. With a password the copy is encrypted (.rpbk). Cloud folders upload by
+  /// themselves when the internet is back, so this works offline too.
+  String get offsiteFolder => '${LocalStore.getMeta('backup_offsite') ?? ''}';
+  bool get encrypts => '${LocalStore.getMeta('backup_pass') ?? ''}'.isNotEmpty;
+  String? get offsiteError => LocalStore.getMeta('backup_offsite_error') as String?;
+
+  Future<void> configureOffsite({String? folder, String? password}) async {
+    if (folder != null) await LocalStore.setMeta('backup_offsite', folder.trim());
+    if (password != null) await LocalStore.setMeta('backup_pass', password);
+    notifyListeners();
+  }
+
+  /// Copies [file] to the off-site folder (encrypted when a password is set). Never throws.
+  Future<void> _offsite(File file) async {
+    final dest = offsiteFolder;
+    if (dest.isEmpty) return;
+    String? err;
+    try {
+      final dir = Directory(dest);
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final name = file.uri.pathSegments.last;
+      final pass = '${LocalStore.getMeta('backup_pass') ?? ''}';
+      if (pass.isEmpty) {
+        await file.copy('${dir.path}${Platform.pathSeparator}$name');
+      } else {
+        final bytes = await file.readAsBytes();
+        final enc = await compute(BackupCrypto.encrypt, <Object>[bytes, pass]);
+        await File('${dir.path}${Platform.pathSeparator}${name.replaceAll('.backup', '.rpbk')}').writeAsBytes(enc, flush: true);
+      }
+      _prune(dir, pattern: RegExp(r'restopos_\d{4}-\d{2}-\d{2}_\d{4}\.(backup|rpbk)$'));
+    } catch (e) {
+      err = 'The second copy did not work ($e). Is the folder or USB stick there?';
+    }
+    await LocalStore.setMeta('backup_offsite_error', err);
+  }
+
+  /// Turns an encrypted backup (.rpbk) back into a normal backup file next to it. Returns its path.
+  static Future<String> decryptFile(String path, String password) async {
+    final bytes = await File(path).readAsBytes();
+    final plain = await compute(BackupCrypto.decrypt, <Object>[bytes, password]);
+    final out = path.toLowerCase().endsWith('.rpbk') ? '${path.substring(0, path.length - 5)}.backup' : '$path.backup';
+    await File(out).writeAsBytes(plain, flush: true);
+    return out;
+  }
   String? get lastError => LocalStore.getMeta('backup_error') as String?;
 
   Future<void> configure({String? folder, String? time, int? keep}) async {
@@ -143,6 +190,7 @@ class AutoBackup extends ChangeNotifier {
           await LocalStore.setMeta('backup_last_file', file);
           await _tellOtherTills(t);
           _prune(dir);
+          await _offsite(f);
         }
       }
     } catch (e) {
@@ -168,12 +216,13 @@ class AutoBackup extends ChangeNotifier {
     }
   }
 
-  void _prune(Directory dir) {
+  void _prune(Directory dir, {RegExp? pattern}) {
+    final re = pattern ?? RegExp(r'restopos_\d{4}-\d{2}-\d{2}_\d{4}\.backup$');
     try {
       final files = dir
           .listSync()
           .whereType<File>()
-          .where((f) => RegExp(r'restopos_\d{4}-\d{2}-\d{2}_\d{4}\.backup$').hasMatch(f.path))
+          .where((f) => re.hasMatch(f.path))
           .toList()
         ..sort((a, b) => b.path.compareTo(a.path));
       for (final f in files.skip(keep)) {

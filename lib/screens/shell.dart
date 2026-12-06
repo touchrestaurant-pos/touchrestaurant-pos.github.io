@@ -32,6 +32,7 @@ import 'settings_screen.dart';
 import 'setup_wizard.dart';
 import 'health_tab.dart';
 import '../modules/reservations.dart';
+import '../platform/power_check.dart';
 import 'special_requests_screen.dart';
 import 'staff_screen.dart';
 import 'stock_screen.dart';
@@ -301,6 +302,25 @@ class _ShellState extends State<Shell> {
                             style: const TextStyle(color: Color(0xFF7A5B00), fontWeight: FontWeight.w700)),
                       ),
               ),
+              if (PowerCheck.uncleanLastTime && const ['admin', 'supervisor'].contains(auth.role))
+                Material(
+                  color: const Color(0xFFE8F0FE),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: Row(children: [
+                      const Icon(Icons.power_off_outlined, color: Brand.navy),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                            'RestoPOS did not close properly last time (power cut or the PC switched off). Nothing was lost: '
+                            'sales are saved on the till as they are made${LocalStore.pendingCount > 0 ? ', and ${LocalStore.pendingCount} changes are being sent now' : ''}. '
+                            'A UPS (battery backup) on the server PC and router keeps the store running through power cuts.',
+                            style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
+                      ),
+                      TextButton(onPressed: () => setState(PowerCheck.dismiss), child: const Text('OK')),
+                    ]),
+                  ),
+                ),
               if (LocalStore.training)
                 Material(
                   color: const Color(0xFFE07B00),

@@ -17,6 +17,8 @@ import '../data/sync_service.dart';
 import '../license/license_service.dart';
 import '../license/till_registry.dart';
 import '../modules/modules.dart';
+import '../platform/power_check.dart';
+import '../platform/auto_backup.dart';
 import '../receipt/download_file.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
@@ -356,6 +358,16 @@ Future<List<HealthCheck>> runHealthChecks() async {
   out.add(HealthCheck('Errors on this till', recent == 0 ? 'None in the last 24 hours.' : '$recent in the last 24 hours (in the support file).',
       recent > 5 ? 1 : 0));
   if (LocalStore.training) out.add(HealthCheck('Training mode', 'ON - sales on this till are practice only.', 1));
+  if (PowerCheck.uncleanLastTime) {
+    out.add(HealthCheck('Last shutdown', 'RestoPOS did not close properly last time (power cut?). Nothing was lost.', 1));
+  }
+  if (Modules.on(Modules.backup) && TillRegistry.isServer) {
+    final b = AutoBackup.instance;
+    out.add(HealthCheck('Second backup copy', b.offsiteFolder.isEmpty
+        ? 'Not set. Add a OneDrive/Google Drive folder or a second USB stick under Backups & tools.'
+        : '${b.offsiteFolder}${b.encrypts ? ' (encrypted)' : ''}${b.offsiteError != null ? ' - ${b.offsiteError}' : ''}',
+        b.offsiteFolder.isEmpty || b.offsiteError != null ? 1 : 0));
+  }
   return out;
 }
 

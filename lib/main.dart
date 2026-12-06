@@ -22,6 +22,7 @@ import 'screens/login_screen.dart';
 import 'data/logo_store.dart';
 import 'platform/window_mode.dart';
 import 'platform/auto_backup.dart';
+import 'platform/power_check.dart';
 import 'screens/shell.dart';
 import 'widgets/touch_keyboard.dart';
 import 'theme.dart';
@@ -37,6 +38,8 @@ Future<void> main(List<String> args) async {
   }
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
+  // Did the app close properly last time? (power cut / PC switched off at the wall)
+  await PowerCheck.start();
   await MediaStore.instance.init();
   LicenseService.instance.start();
 

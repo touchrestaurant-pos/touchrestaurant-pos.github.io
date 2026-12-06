@@ -16,12 +16,16 @@ class BackupSettingsCard extends StatefulWidget {
 class _BackupSettingsCardState extends State<BackupSettingsCard> {
   final b = AutoBackup.instance;
   late final _folder = TextEditingController(text: b.folder);
+  late final _offsite = TextEditingController(text: b.offsiteFolder);
+  final _pass = TextEditingController();
   String? _msg;
   bool _err = false;
 
   @override
   void dispose() {
     _folder.dispose();
+    _offsite.dispose();
+    _pass.dispose();
     super.dispose();
   }
 
@@ -131,10 +135,99 @@ class _BackupSettingsCardState extends State<BackupSettingsCard> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(_msg!, style: TextStyle(color: _err ? Brand.red : Brand.green, fontWeight: FontWeight.w700)),
                 ),
+              const Divider(height: 28),
+              const Text('Second copy somewhere else', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text(
+                  'A backup on the same PC is lost if the PC is stolen, burns or dies. Choose a OneDrive, Google Drive or '
+                  'Dropbox folder (it uploads by itself when the internet is there) or a second USB stick. With a password '
+                  'the copy is encrypted, so nobody else can read it - keep the password safe, it is needed to restore.',
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _offsite,
+                    decoration: const InputDecoration(labelText: 'Second copy folder', hintText: r'e.g. C:\Users\Owner\OneDrive\RestoPOS', isDense: true),
+                    onSubmitted: (v) => b.configureOffsite(folder: v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('Choose'),
+                  onPressed: () async {
+                    final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Folder for the second copy');
+                    if (dir == null) return;
+                    _offsite.text = dir;
+                    await b.configureOffsite(folder: dir);
+                  },
+                ),
+              ]),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _pass,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                        labelText: b.encrypts ? 'Encryption password (set - type a new one to change)' : 'Encryption password (optional)',
+                        isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    await b.configureOffsite(folder: _offsite.text, password: _pass.text.isEmpty ? null : _pass.text);
+                    _pass.clear();
+                    setState(() {
+                      _err = false;
+                      _msg = 'Second copy settings saved.';
+                    });
+                  },
+                  child: const Text('Save'),
+                ),
+              ]),
+              if (b.offsiteError != null)
+                Text(b.offsiteError!, style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.lock_open),
+                label: const Text('Open an encrypted backup (.rpbk)'),
+                onPressed: () async {
+                  final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['rpbk']);
+                  final path = res?.files.single.path;
+                  if (path == null || !context.mounted) return;
+                  final pc = TextEditingController();
+                  final pass = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Backup password'),
+                      content: TextField(controller: pc, obscureText: true, autofocus: true),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, pc.text), child: const Text('Open')),
+                      ],
+                    ),
+                  );
+                  if (pass == null || pass.isEmpty) return;
+                  try {
+                    final out = await AutoBackup.decryptFile(path, pass);
+                    setState(() {
+                      _err = false;
+                      _msg = 'Saved as $out. Restore that file with pgAdmin.';
+                    });
+                  } catch (e) {
+                    setState(() {
+                      _err = true;
+                      _msg = e is FormatException ? e.message : '$e';
+                    });
+                  }
+                },
+              ),
               const SizedBox(height: 8),
               const Text(
                   'To restore a copy: pgAdmin 4 (installed with PostgreSQL) > right-click the restopos database > Restore.',
                   style: TextStyle(color: Brand.muted, fontSize: 12)),
+
             ],
           ]),
         ),
