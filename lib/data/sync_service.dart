@@ -109,6 +109,9 @@ class SyncService extends ChangeNotifier {
   /// Forces every table to refresh on the next sync (after an admin change).
   void refreshAll() => _lastFull = null;
 
+  /// Tells every screen that this device's data changed (e.g. training mode switched on or off).
+  void touch() => notifyListeners();
+
   /// Pulls every table now and waits for it, even if a background sync is
   /// already running (that one may have started before the change was made).
   /// Use after a change made straight on the server that a screen must show at once.
@@ -194,6 +197,12 @@ class SyncService extends ChangeNotifier {
           // a database without the modules update yet: never let this stop the rest of the sync
         }
       }
+      // Floor plan tables (a database without that update yet just skips it).
+      if (full) {
+        try {
+          await _pull('floor_tables');
+        } catch (_) {}
+      }
       if (full) _lastFull = DateTime.now();
       if (!DbProfiles.isPostgres) _subscribe();
       lastSync = DateTime.now();
@@ -244,7 +253,7 @@ class SyncService extends ChangeNotifier {
       final since = DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String();
       data = await _db.from('orders').select().gte('created_at', since).order('created_at');
     } else if (table == 'order_items' || table == 'payments') {
-      final ids = LocalStore.rows('orders').map((o) => o['id']).toList();
+      final ids = LocalStore.cachedRows('orders').map((o) => o['id']).toList();
       data = [];
       for (var i = 0; i < ids.length; i += 80) {
         final chunk = ids.sublist(i, i + 80 > ids.length ? ids.length : i + 80);
@@ -266,7 +275,7 @@ class SyncService extends ChangeNotifier {
     } else if (table == 'orders') {
       data = await _pgBackend!.selectOrders(2);
     } else if (table == 'order_items' || table == 'payments') {
-      final ids = LocalStore.rows('orders').map((o) => '${o['id']}').toList();
+      final ids = LocalStore.cachedRows('orders').map((o) => '${o['id']}').toList();
       data = await _pgBackend!.selectByOrderIds(table, ids);
     } else {
       data = await _pgBackend!.selectAll(table);

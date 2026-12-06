@@ -15,6 +15,8 @@ import '../data/repo.dart';
 import '../data/sync_service.dart';
 import '../receipt/receipt_service.dart';
 import '../theme.dart';
+import '../modules/floor_plan.dart';
+import '../modules/floor_plan_view.dart';
 import '../widgets/payment_dialog.dart';
 import '../customer_display/display_link.dart';
 import '../data/app_db.dart';
@@ -47,6 +49,9 @@ class _CashierScreenState extends State<CashierScreen> {
   String _discountReason = '';
   String? _discountApproval;
   bool _rewardUsed = false; // loyalty module: the customer's reward is on this order
+
+  /// Floor plan module: guests at the table being opened.
+  int? _guests;
 
   /// When set, the cart adds items to this unpaid order instead of a new one.
   String? _editingOrderId;
@@ -95,6 +100,7 @@ class _CashierScreenState extends State<CashierScreen> {
     super.initState();
     _checkDayClosed();
     _closedTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDayClosed());
+    if (FloorPlan.enabled && waiterPhone) _view = 'tables';
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
@@ -422,6 +428,9 @@ class _CashierScreenState extends State<CashierScreen> {
   }
 
   void _clear() => setState(() {
+        // Floor plan module: after a table's order, back to the floor plan for the next table.
+        if (FloorPlan.enabled && (_type == 'eat_in' || waiterPhone)) _view = 'tables';
+        _guests = null;
         _cart.clear();
         _type = 'take_away'; // back to the usual order type for the next customer
         _table.clear();
@@ -543,6 +552,7 @@ class _CashierScreenState extends State<CashierScreen> {
       discountReason: _discountReason,
       discountApproval: _discountApproval,
       payments: payments,
+      guests: _type == 'eat_in' ? _guests : null,
     );
     // Kitchen module: nothing for the kitchen (e.g. only drinks), so the order is handed over now.
     final skipsKitchen = Modules.on(Modules.kitchenItems) && !OrderRepo.itemsFor(id).any(Modules.forKitchen);
@@ -839,6 +849,19 @@ class _CashierScreenState extends State<CashierScreen> {
     ..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
 
   Widget _tables() {
+    if (FloorPlan.enabled) {
+      return FloorPlanView(
+        onOpenTable: (t, g) => setState(() {
+          _editingOrderId = null;
+          _type = 'eat_in';
+          _table.text = t;
+          _guests = g;
+          _view = 'menu';
+        }),
+        onAddItems: _startAdding,
+        onShowOrders: (t) => _showOpenOrders(table: t),
+      );
+    }
     final count = n(companyRow()?['table_count'] ?? 12).toInt();
     final open = _openOrders().where((o) => o['order_type'] == 'eat_in' && o['table_no'] != null).toList();
     return GridView.builder(
@@ -1956,7 +1979,9 @@ class _OpenOrdersDialogState extends State<_OpenOrdersDialog> {
         .where((o) =>
             o['paid'] != true &&
             o['status'] != 'void' &&
-            (widget.table == null || '${o['table_no'] ?? ''}'.trim() == widget.table))
+            (widget.table == null ||
+                '${o['table_no'] ?? ''}'.trim() == widget.table ||
+                FloorPlan.tablesOf(o).contains(widget.table!.trim().toLowerCase())))
         .toList()
       ..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
 

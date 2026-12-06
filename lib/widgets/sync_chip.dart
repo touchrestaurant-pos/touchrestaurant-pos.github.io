@@ -9,6 +9,8 @@ const _tableNames = {
   'order_items': 'Order item',
   'payments': 'Payment',
   'company_settings': 'Company settings',
+  'floor_tables': 'Floor plan',
+  'devices': 'Tills',
   'staff_profiles': 'Staff',
   'modifiers': 'Special request',
   'products': 'Menu item',

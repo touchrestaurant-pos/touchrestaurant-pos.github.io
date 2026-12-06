@@ -389,8 +389,11 @@ List<RLine> receiptLines(ReceiptData r) {
   final showAddress = st.showAddress || taxInvoice;
   final showDate = st.showDate || taxInvoice;
   final showVatLines = st.showVatLines || taxInvoice;
-  final heading = taxInvoice && r.invoiceNo != null ? 'TAX INVOICE' : st.receiptTitle;
+  final heading = LocalStore.training
+      ? 'TRAINING - NOT A SALE'
+      : (taxInvoice && r.invoiceNo != null ? 'TAX INVOICE' : st.receiptTitle);
   final lines = <RLine>[
+    if (LocalStore.training) ...[const RLine.center('*** TRAINING - NOT A SALE ***', size: 11, bold: true), const RLine.gap()],
     if (st.headerText.isNotEmpty) ...[...footerLines(st.headerText), const RLine.gap()],
     RLine.center(r.companyName, size: 13 * st.nameScale, bold: true, align: st.headerAlign),
     for (final k in ['company_name', 'address', 'phone', 'email'])
@@ -858,6 +861,11 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
   }
 
   Future<void> _refund(ReceiptData r) async {
+    if (LocalStore.training) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Refunds are not part of training mode. Leave training mode first.')));
+      return;
+    }
     final remaining = round2(r.paidAmount - _refunded);
     if (remaining <= 0) {
       _say('This order has already been fully refunded.');

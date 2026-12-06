@@ -12,12 +12,11 @@ import '../theme.dart';
 
 /// One column the import understands: the field it fills and the headings it recognises.
 class _Col {
-  const _Col(this.field, this.label, this.aliases, {this.required = false, this.example = ''});
+  const _Col(this.field, this.label, this.aliases, {this.required = false});
   final String field;
   final String label;
   final List<String> aliases;
   final bool required;
-  final String example;
 }
 
 class _Kind {

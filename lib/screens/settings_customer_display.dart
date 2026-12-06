@@ -5,6 +5,7 @@ import '../data/local_store.dart';
 import '../platform/window_mode.dart';
 import '../widgets/touch_keyboard.dart';
 import '../theme.dart';
+import '../modules/floor_plan.dart';
 
 /// Settings: does this PC have a customer-facing screen? (This PC only.)
 class CustomerDisplayCard extends StatefulWidget {
@@ -116,6 +117,18 @@ class _TillScreenCardState extends State<TillScreenCard> {
             ),
             const SizedBox(height: 16),
           ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: waiterPhone,
+            onChanged: (v) async {
+              await LocalStore.setMeta('waiter_phone', v);
+              setState(() {});
+            },
+            title: const Text('Waiter device'),
+            subtitle: const Text('For a phone or tablet carried by a waiter: the till opens on the floor plan (Floor plan module) '
+                'and goes back to it after each order. Orders go to the kitchen over the store Wi-Fi - no internet needed.'),
+          ),
+          const SizedBox(height: 8),
           const Text('On-screen keyboard', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           SegmentedButton<String>(

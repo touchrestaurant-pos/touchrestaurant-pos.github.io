@@ -30,6 +30,7 @@ import 'menu_screen.dart';
 import 'orders_screen.dart';
 import 'settings_screen.dart';
 import 'setup_wizard.dart';
+import 'health_tab.dart';
 import 'special_requests_screen.dart';
 import 'staff_screen.dart';
 import 'stock_screen.dart';
@@ -226,6 +227,9 @@ class _ShellState extends State<Shell> {
               if (v == 'pin') showSetApprovalPinDialog(context);
               if (v == 'signin_pin') showSetSignInPinDialog(context).then((_) => setState(() {}));
               if (v == 'lock') auth.lock();
+              if (v == 'training') {
+                (LocalStore.training ? confirmStopTraining(context) : startTrainingMode(context)).then((_) => setState(() {}));
+              }
               if (v == 'logout') _confirmLogout(context, auth);
               if (v == 'fullscreen') {
                 WindowMode.instance.fullScreen
@@ -250,6 +254,8 @@ class _ShellState extends State<Shell> {
                 PopupMenuItem(
                     value: 'fullscreen',
                     child: Text(WindowMode.instance.fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)')),
+              if (LocalStore.training || const ['admin', 'supervisor'].contains(auth.role))
+                PopupMenuItem(value: 'training', child: Text(LocalStore.training ? 'End training mode' : 'Start training mode')),
               const PopupMenuItem(value: 'password', child: Text('Change my password')),
               PopupMenuItem(
                   value: 'signin_pin',
@@ -291,6 +297,25 @@ class _ShellState extends State<Shell> {
                             style: const TextStyle(color: Color(0xFF7A5B00), fontWeight: FontWeight.w700)),
                       ),
               ),
+              if (LocalStore.training)
+                Material(
+                  color: const Color(0xFFE07B00),
+                  child: InkWell(
+                    onTap: () => confirmStopTraining(context).then((_) => setState(() {})),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      child: Row(children: [
+                        Icon(Icons.school, color: Colors.white),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text('TRAINING MODE - practice only, nothing is recorded. Do not take real money.',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        ),
+                        Text('End training', style: TextStyle(color: Colors.white, decoration: TextDecoration.underline)),
+                      ]),
+                    ),
+                  ),
+                ),
               // Sales that have waited long are at risk if this device is lost or its browser data is cleared.
               if ((LocalStore.oldestPendingAge ?? Duration.zero) > const Duration(minutes: 10))
                 Container(

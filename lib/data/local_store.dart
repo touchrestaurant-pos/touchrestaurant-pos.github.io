@@ -22,6 +22,7 @@ class LocalStore {
   static late Box _cache;
   static late Box _outbox;
   static late Box _meta;
+  static late Box _training;
   static const _uuid = Uuid();
 
   /// After this many refusals a change stops retrying by itself and is listed
@@ -43,6 +44,7 @@ class LocalStore {
     _cache = await Hive.openBox('cache');
     _outbox = await Hive.openBox('outbox');
     _meta = await Hive.openBox('meta');
+    _training = await Hive.openBox('training');
   }
 
   /// Used by the automated tests.
@@ -50,6 +52,7 @@ class LocalStore {
     await _cache.clear();
     await _outbox.clear();
     await _meta.clear();
+    await _training.clear();
   }
 
   /// Removes this device's copy of the database (not the device settings). Used when switching database.
@@ -64,13 +67,45 @@ class LocalStore {
   /// a row made twice, on one till or two, is saved once.
   static String idFor(String name) => _uuid.v5('6ba7b811-9dad-11d1-80b4-00c04fd430c8', name);
 
+  // ---- training mode ------------------------------------------------------
+
+  /// Sales tables that training mode keeps apart. While training is on, these tables show only
+  /// practice rows, which stay on this till and are never sent: no stock, invoice numbers,
+  /// reports or cash-ups are touched. Everything else (menu, staff, settings) is the real thing.
+  static const trainingTables = {'orders', 'order_items', 'payments', 'refunds', 'loyalty_stamps', 'staff_shifts'};
+
+  static bool get training => _meta.get('training') == true;
+
+  static bool _practice(String table) => training && trainingTables.contains(table);
+
+  static Future<void> startTraining() async {
+    await _training.clear();
+    await _meta.put('training', true);
+  }
+
+  /// Ends training and throws the practice sales away.
+  static Future<void> stopTraining() async {
+    await _meta.put('training', false);
+    await _training.clear();
+  }
+
   // ---- cached tables ----------------------------------------------------
 
   static List<Map<String, dynamic>> rows(String table) {
+    final raw = _practice(table) ? _training.get(table) : _cache.get(table);
+    if (raw is! List) return [];
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// This device's copy of the real table, even in training mode (used by the sync).
+  static List<Map<String, dynamic>> cachedRows(String table) {
     final raw = _cache.get(table);
     if (raw is! List) return [];
     return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
+
+  static Future<void> _putRows(String table, List<Map<String, dynamic>> list) =>
+      _practice(table) ? _training.put(table, list) : _cache.put(table, list);
 
   static Map<String, dynamic>? row(String table, dynamic id) {
     for (final r in rows(table)) {
@@ -86,7 +121,8 @@ class LocalStore {
   static Future<void> insert(String table, Map<String, dynamic> row) async {
     final list = rows(table)..removeWhere((r) => r['id'] == row['id']);
     list.add(Map<String, dynamic>.from(row));
-    await _cache.put(table, list);
+    await _putRows(table, list);
+    if (_practice(table)) return;
     await _put({'table': table, 'op': 'insert', 'row': row, 'attempts': 0});
   }
 
@@ -98,8 +134,9 @@ class LocalStore {
     final i = list.indexWhere((r) => r['id'] == id);
     if (i >= 0) {
       list[i] = {...list[i], ...changes};
-      await _cache.put(table, list);
+      await _putRows(table, list);
     }
+    if (_practice(table)) return;
     // Fold into a waiting change for the same row if that change has never been
     // tried yet, so one row does not create dozens of uploads.
     final waiting = pending().reversed.where((e) => _rowKey(e.value) == '$table:$id').toList();
@@ -138,22 +175,27 @@ class LocalStore {
     final i = list.indexWhere((r) => r['id'] == id);
     if (i < 0) return;
     list[i] = {...list[i], ...fields};
-    await _cache.put(table, list);
+    await _putRows(table, list);
   }
 
   /// Sends a change to the database as its own upload, never folded into another one, and
   /// without touching this device's copy (the caller has already updated it).
-  static Future<void> sendPatch(String table, dynamic id, Map<String, dynamic> fields) =>
-      _put({'table': table, 'op': 'update', 'id': id, 'fields': fields, 'attempts': 0});
+  static Future<void> sendPatch(String table, dynamic id, Map<String, dynamic> fields) async {
+    if (_practice(table)) return;
+    await _put({'table': table, 'op': 'update', 'id': id, 'fields': fields, 'attempts': 0});
+  }
 
   /// A new row that is only sent to the database, not kept in this device's copy of the table
   /// (for tables that only ever grow, such as loyalty stamps).
-  static Future<void> sendOnly(String table, Map<String, dynamic> row) =>
-      _put({'table': table, 'op': 'insert', 'row': row, 'attempts': 0});
+  static Future<void> sendOnly(String table, Map<String, dynamic> row) async {
+    if (_practice(table)) return;
+    await _put({'table': table, 'op': 'insert', 'row': row, 'attempts': 0});
+  }
 
   static Future<void> delete(String table, dynamic id) async {
     final list = rows(table)..removeWhere((r) => r['id'] == id);
-    await _cache.put(table, list);
+    await _putRows(table, list);
+    if (_practice(table)) return;
     await _put({'table': table, 'op': 'delete', 'id': id, 'attempts': 0});
   }
 

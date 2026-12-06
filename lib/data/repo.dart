@@ -3,12 +3,21 @@ import 'dart:math';
 import 'package:intl/intl.dart';
 
 import '../auth/auth_service.dart';
+import 'db_profiles.dart';
 import 'local_store.dart';
 import '../modules/modules.dart';
 
 num n(dynamic v) => num.tryParse('$v') ?? 0;
 
 double round2(num v) => (v * 100).round() / 100;
+
+/// Whether the store database has a column (store databases update themselves; a cloud database
+/// only after its update is applied, so new fields are sent only once they exist there).
+bool dbHas(String table, String column) {
+  if (DbProfiles.isPostgres) return true;
+  final rows = LocalStore.cachedRows(table);
+  return rows.isNotEmpty && rows.first.containsKey(column);
+}
 
 final _fmt = NumberFormat('#,##0.00', 'en_US');
 String money(num v) => 'R${_fmt.format(v)}';
@@ -282,6 +291,12 @@ class OrderRepo {
   }
 
   static Future<String> _nextRef() async {
+    // Training mode: practice orders get their own numbers, so real order numbers never skip.
+    if (LocalStore.training) {
+      final t = ((LocalStore.getMeta('training_counter') ?? 0) as int) + 1;
+      await LocalStore.setMeta('training_counter', t);
+      return 'TRN${t.toString().padLeft(4, '0')}';
+    }
     final code = await _deviceCode();
     final next = ((LocalStore.getMeta('order_counter') ?? 0) as int) + 1;
     await LocalStore.setMeta('order_counter', next);
@@ -316,6 +331,8 @@ class OrderRepo {
     String? discountReason,
     String? discountApproval,
     List<Map<String, dynamic>> payments = const [],
+    int? guests,
+    String? waiterId,
   }) async {
     final id = LocalStore.newId();
     final ref = await _nextRef();
@@ -341,6 +358,10 @@ class OrderRepo {
       'discount_reason': discount > 0 ? discountReason : null,
       if (discount > 0 && discountApproval != null) 'discount_approval': discountApproval,
       'paid': paidSoFar + tenderSlack >= t.total,
+      if (type == 'eat_in' && dbHas('orders', 'waiter_id')) ...{
+        'waiter_id': waiterId ?? _me,
+        if (guests != null) 'guests': guests,
+      },
       'created_by': _me,
       'created_at': now,
       'sent_at': now,
