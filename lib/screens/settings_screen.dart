@@ -19,6 +19,7 @@ import 'settings_customer_display.dart';
 import 'settings_pictures.dart';
 import '../widgets/brand_mark.dart';
 import 'admin_tools.dart';
+import 'setup_wizard.dart';
 
 /// Admin: company name, details, logo, VAT, receipt footer and payment methods.
 class SettingsScreen extends StatefulWidget {
@@ -76,6 +77,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _titleCtl.text = '${_style['receipt_title'] ?? ''}';
     _showVat = row['show_vat_on_slip'] != false;
     _showNotes = row['show_notes_on_slip'] == true;
+  }
+
+  /// After the setup wizard changed the company details: show them here, so a later
+  /// "Save changes" never puts the old values back.
+  void _reloadFromRow() {
+    if (!mounted) return;
+    final row = companyRow() ?? {};
+    for (final k in _textFields) {
+      _c[k]!.text = '${row[k] ?? ''}';
+    }
+    _vat.text = '${row['vat_rate'] ?? 15}';
+    _tables.text = '${row['table_count'] ?? 12}';
+    if (_c['invoice_prefix']!.text.isEmpty) _c['invoice_prefix']!.text = 'INV';
+    if (_c['timezone']!.text.isEmpty) _c['timezone']!.text = 'Africa/Johannesburg';
+    setState(() {
+      _cash = row['accept_cash'] != false;
+      _card = row['accept_card_manual'] != false;
+      _eft = row['accept_eft'] == true;
+      _showVat = row['show_vat_on_slip'] != false;
+    });
   }
 
   @override
@@ -729,6 +750,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }),
               const SizedBox(height: 16),
               tillCard,
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => SetupWizard.open(context).then((_) => _reloadFromRow()),
+                  icon: const Icon(Icons.auto_fix_high_outlined),
+                  label: const Text('Run the setup wizard again'),
+                ),
+              ),
             ]),
             page([_designer()]),
             page(const [

@@ -28,6 +28,7 @@ import 'cashup_screen.dart';
 import 'menu_screen.dart';
 import 'orders_screen.dart';
 import 'settings_screen.dart';
+import 'setup_wizard.dart';
 import 'special_requests_screen.dart';
 import 'staff_screen.dart';
 import 'stock_screen.dart';
@@ -168,6 +169,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final auth = AuthService.instance;
     _maybeAskClockIn();
+    SetupWizard.maybeShow(context);
     final tabs = _tabsFor(auth.role);
     if (_index >= tabs.length) _index = 0;
     final wide = MediaQuery.of(context).size.width >= 760;
