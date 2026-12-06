@@ -4,6 +4,7 @@ import '../platform/window_mode.dart';
 
 import '../auth/auth_service.dart';
 import '../license/license_service.dart';
+import '../license/till_registry.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/change_password_dialog.dart';
@@ -119,6 +120,19 @@ class _ShellState extends State<Shell> {
     });
   }
 
+  /// Once per person signed in: share this till's licence key with the other tills (admin) and
+  /// report in, so the licence's till count is up to date.
+  static String? _reportedFor;
+  void _afterSignIn() {
+    final me = AuthService.instance.currentUserId;
+    if (me == null || _reportedFor == me) return;
+    _reportedFor = me;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await LicenseService.instance.shareWithTills(isAdmin: AuthService.instance.role == 'admin');
+      await TillRegistry.instance.report();
+    });
+  }
+
   List<_Tab> _tabsFor(String role) {
     const order = _Tab('Order', Icons.point_of_sale, _cashier, 'Till');
     const kitchen = _Tab('Kitchen', Icons.soup_kitchen, _kitchen, 'Till');
@@ -170,6 +184,7 @@ class _ShellState extends State<Shell> {
     final auth = AuthService.instance;
     _maybeAskClockIn();
     SetupWizard.maybeShow(context);
+    _afterSignIn();
     final tabs = _tabsFor(auth.role);
     if (_index >= tabs.length) _index = 0;
     final wide = MediaQuery.of(context).size.width >= 760;
@@ -268,7 +283,9 @@ class _ShellState extends State<Shell> {
                         color: const Color(0xFFFFF3CD),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         child: Text(
-                            LicenseService.instance.daysLeft < 1
+                            LicenseService.instance.inGrace
+                                ? 'Your license ended on ${LicenseService.fmt(LicenseService.instance.expires)}. The till keeps working for ${LicenseService.instance.graceLeft} more day${LicenseService.instance.graceLeft == 1 ? '' : 's'}: enter a new key (sign-in screen) before then.'
+                                : LicenseService.instance.daysLeft < 1
                                 ? 'Your license ends today. Sign out and enter a new license key before the till locks.'
                                 : 'Your license ends in ${LicenseService.instance.daysLeft} day${LicenseService.instance.daysLeft == 1 ? '' : 's'} (${LicenseService.fmt(LicenseService.instance.expires)}). Ask for a new key; it is entered on the sign-in screen.',
                             style: const TextStyle(color: Color(0xFF7A5B00), fontWeight: FontWeight.w700)),

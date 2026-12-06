@@ -20,6 +20,7 @@ import 'settings_pictures.dart';
 import '../widgets/brand_mark.dart';
 import 'admin_tools.dart';
 import 'setup_wizard.dart';
+import '../license/license_tab.dart';
 
 /// Admin: company name, details, logo, VAT, receipt footer and payment methods.
 class SettingsScreen extends StatefulWidget {
@@ -688,7 +689,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget page(List<Widget> kids) => ListView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 24), children: kids);
 
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
@@ -728,6 +729,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Receipts'),
             Tab(icon: Icon(Icons.point_of_sale_outlined), text: 'This till & screens'),
             Tab(icon: Icon(Icons.extension_outlined), text: 'Modules'),
+            Tab(icon: Icon(Icons.verified_user_outlined), text: 'Licence & tills'),
             Tab(icon: Icon(Icons.backup_outlined), text: 'Backups & tools'),
           ],
         ),
@@ -769,6 +771,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               CustomerDisplayCard(),
             ]),
             const ModulesTab(),
+            page(const [LicenseCard()]),
             page(const [
               BackupSettingsCard(),
               SizedBox(height: 16),

@@ -55,6 +55,25 @@ class _LicenseScreenState extends State<LicenseScreen> {
         return 'Enter your license key';
       case LicenseState.valid:
         return 'License active until ${LicenseService.fmt(s.expires)}';
+      case LicenseState.wrongStore:
+        return 'This license key is for another store';
+      case LicenseState.tooManyTills:
+        return 'All the tills on this license are in use';
+    }
+  }
+
+  String _explain(LicenseService s) {
+    switch (s.state) {
+      case LicenseState.wrongStore:
+        return 'The key was made for a different store database. Send your supplier this store\'s code '
+            '(below) and paste the key made for it.';
+      case LicenseState.tooManyTills:
+        return 'This license covers ${s.info?.tills ?? 0} till${(s.info?.tills ?? 0) == 1 ? '' : 's'} and this is till '
+            'number ${s.tillRank ?? '?'}. On another till an admin can remove a till that is no longer used '
+            '(Settings > Licence & tills), or ask your supplier for a key with more tills.';
+      default:
+        return 'Paste the license key you were given. Your sales and data are not touched. '
+            'The till opens again as soon as a valid key is saved.';
     }
   }
 
@@ -86,12 +105,19 @@ class _LicenseScreenState extends State<LicenseScreen> {
                           textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
                     ],
                     const SizedBox(height: 12),
-                    const Text(
-                      'Paste the license key you were given. Your sales and data are not touched. '
-                      'The till opens again as soon as a valid key is saved.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Brand.muted),
-                    ),
+                    Text(_explain(s), textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+                    if (LicenseService.storeCode != null) ...[
+                      const SizedBox(height: 10),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        SelectableText('Store code: ${LicenseService.storeCode}',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                        IconButton(
+                          tooltip: 'Copy the store code',
+                          icon: const Icon(Icons.copy, size: 18),
+                          onPressed: () => Clipboard.setData(ClipboardData(text: LicenseService.storeCode!)),
+                        ),
+                      ]),
+                    ],
                     const SizedBox(height: 16),
                     TextField(
                       controller: _key,
@@ -100,7 +126,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                       style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
                       decoration: const InputDecoration(
                         labelText: 'License key',
-                        hintText: 'RPOS1-...',
+                        hintText: 'RPOS2-... or RPOS1-...',
                         border: OutlineInputBorder(),
                       ),
                     ),

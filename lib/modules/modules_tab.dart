@@ -111,9 +111,15 @@ class _ModulesTabState extends State<ModulesTab> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(note, style: const TextStyle(color: Brand.amber, fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
+                if (!Modules.licensed(key))
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text('Not included in this store\'s licence. Ask your RestoPOS supplier to add it.',
+                        style: TextStyle(color: Brand.red, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
               ]),
             ),
-            Switch(value: on, onChanged: (v) => _set({key: v})),
+            Switch(value: on, onChanged: Modules.licensed(key) ? (v) => _set({key: v}) : null),
           ]),
           if (on && settings.isNotEmpty)
             Padding(

@@ -1,6 +1,7 @@
 import '../data/local_store.dart';
 import '../data/repo.dart';
 import '../data/sync_service.dart';
+import '../license/license_service.dart';
 
 /// Optional modules, switched on and off by an admin under Settings > Modules.
 ///
@@ -32,7 +33,11 @@ class Modules {
   static Map<String, dynamic> changePayload(Map<String, dynamic> changes) =>
       {...all, ...changes, '_changed': changes.keys.toList()};
 
-  static bool on(String key) => all[key] == true;
+  /// Switched on by an admin and included in the licence (old licence keys include everything).
+  static bool on(String key) => all[key] == true && LicenseService.instance.allowsModule(key);
+
+  /// Whether the licence includes this module (it can then be switched on under Settings > Modules).
+  static bool licensed(String key) => LicenseService.instance.allowsModule(key);
 
   /// False when the database has not had the modules update (041) yet: switches cannot be saved.
   static bool get available => companyRow()?.containsKey('modules') ?? false;
