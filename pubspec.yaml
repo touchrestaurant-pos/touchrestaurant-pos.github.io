@@ -1,7 +1,7 @@
 name: restaurant_pos
 description: Restaurant POS for cashier, kitchen, stock and admin. Offline-first, syncs with Supabase.
 publish_to: "none"
-version: 2026.12.5+1
+version: 2026.12.6+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

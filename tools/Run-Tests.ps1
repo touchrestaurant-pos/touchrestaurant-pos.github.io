@@ -51,10 +51,13 @@ if ($pgRoot -and -not $dbSkipped) {
         if (-not $setupOk) {
             Say 'Setting up the test database FAILED.' 'Red'
         } else {
-            & $psql @common -d restopos_test -f (Join-Path $repo 'tools\tests\modules_db_test.sql') 2>&1 |
-                ForEach-Object { "$_" } | Where-Object { $_ -match 'ok \d|FAILED|ERROR|PASSED' } |
-                ForEach-Object { $_ -replace '^.*(WARNING|ERROR):\s*', '' } | ForEach-Object { Add-Content -Path $log -Value $_; Write-Host $_ }
-            $dbOk = ($LASTEXITCODE -eq 0)
+            $dbOk = $true
+            foreach ($t in 'modules_db_test.sql', 'floor_plan_db_test.sql', 'sales_extras_db_test.sql') {
+                & $psql @common -d restopos_test -f (Join-Path $repo "tools\tests\$t") 2>&1 |
+                    ForEach-Object { "$_" } | Where-Object { $_ -match 'ok \d|FAILED|ERROR|PASSED' } |
+                    ForEach-Object { $_ -replace '^.*(WARNING|ERROR):\s*', '' } | ForEach-Object { Add-Content -Path $log -Value $_; Write-Host $_ }
+                if ($LASTEXITCODE -ne 0) { $dbOk = $false }
+            }
         }
         & $psql @common -d postgres -c 'drop database if exists restopos_test' 2>&1 | Out-Null
     }
