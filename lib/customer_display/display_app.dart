@@ -8,11 +8,18 @@ import 'package:flutter/material.dart';
 import '../platform/window_mode.dart';
 import '../widgets/wallpaper_slideshow.dart';
 
-import '../theme.dart';
 import 'display_client_io.dart' if (dart.library.js_interop) 'display_client_web.dart';
 
 /// The window the customer sees: what they are buying and the total.
 /// Started by the till with `--customer-display`; it keeps no data of its own.
+// The customer screen is deliberately NOT themed: always the same plain, high-contrast look
+// (dark text on white, one big total) so it is easy to read whatever colours the till uses.
+const _ink = Color(0xFF111111);
+const _soft = Color(0xFF555555);
+const _page = Color(0xFFF4F5F7);
+const _bar = Color(0xFF1F2933);
+const _ok = Color(0xFF1B7F3B);
+
 final _displayNavigator = GlobalKey<NavigatorState>();
 
 void runCustomerDisplay() {
@@ -42,7 +49,7 @@ class _DisplayApp extends StatelessWidget {
         title: 'Customer display',
         navigatorKey: _displayNavigator,
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
+        theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: _bar), scaffoldBackgroundColor: _page),
         home: const _DisplayScreen(),
       );
 }
@@ -109,9 +116,9 @@ class _DisplayScreenState extends State<_DisplayScreen> {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: Brand.gold, borderRadius: BorderRadius.circular(size * 0.26)),
+      decoration: BoxDecoration(color: _bar, borderRadius: BorderRadius.circular(size * 0.26)),
       child: Text(initials,
-          style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: size * 0.42)),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.42)),
     );
     Widget? img;
     if (url.startsWith('http')) {
@@ -157,27 +164,29 @@ class _DisplayScreenState extends State<_DisplayScreen> {
                     SizedBox(
                         width: 70 * k,
                         child: Text('${l['qty']} x',
-                            style: TextStyle(fontSize: 26 * k, fontWeight: FontWeight.w700, color: Brand.muted))),
+                            style: TextStyle(fontSize: 26 * k, fontWeight: FontWeight.w700, color: _soft))),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${l['name']}',
-                            style: TextStyle(fontSize: 28 * k, fontWeight: FontWeight.w700, color: Brand.navy)),
+                            style: TextStyle(fontSize: 28 * k, fontWeight: FontWeight.w700, color: _ink)),
                         if (notes.isNotEmpty)
-                          Text(notes, style: TextStyle(fontSize: 18 * k, color: Brand.muted)),
+                          Text(notes, style: TextStyle(fontSize: 20 * k, color: _soft)),
                         if ((l['qty'] as num) > 1)
                           Text('${_rand(l['unit'] as num)} each',
-                              style: TextStyle(fontSize: 18 * k, color: Brand.muted)),
+                              style: TextStyle(fontSize: 20 * k, color: _soft)),
                       ]),
                     ),
                     Text(_rand(l['total'] as num),
-                        style: TextStyle(fontSize: 28 * k, fontWeight: FontWeight.w700, color: Brand.navy)),
+                        style: TextStyle(fontSize: 28 * k, fontWeight: FontWeight.w700, color: _ink)),
                   ]),
                 );
               },
             ),
           ),
         ),
-        Padding(
+        Container(
+          width: double.infinity,
+          color: _bar,
           padding: EdgeInsets.fromLTRB(40 * k, 18 * k, 40 * k, 24 * k),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (discount > 0.005 || vat > 0.005)
@@ -185,14 +194,14 @@ class _DisplayScreenState extends State<_DisplayScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (discount > 0.005)
                     Text('Discount  -${_rand(discount)}',
-                        style: TextStyle(fontSize: 22 * k, color: Colors.white70)),
+                        style: TextStyle(fontSize: 22 * k, color: Colors.white)),
                   if (vat > 0.005)
-                    Text('Includes VAT  ${_rand(vat)}', style: TextStyle(fontSize: 22 * k, color: Colors.white70)),
+                    Text('Includes VAT  ${_rand(vat)}', style: TextStyle(fontSize: 22 * k, color: Colors.white)),
                 ]),
               )
             else
               const Spacer(),
-            Text('TOTAL  ', style: TextStyle(fontSize: 34 * k, fontWeight: FontWeight.w700, color: Brand.gold)),
+            Text('TOTAL  ', style: TextStyle(fontSize: 34 * k, fontWeight: FontWeight.w700, color: Colors.white)),
             Text(_rand(total), style: TextStyle(fontSize: 76 * k, fontWeight: FontWeight.w800, color: Colors.white)),
           ]),
         ),
@@ -201,26 +210,27 @@ class _DisplayScreenState extends State<_DisplayScreen> {
       final change = ((_s['change'] as num?) ?? 0).toDouble();
       body = Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.check_circle, size: 120 * k, color: Brand.gold),
+          Icon(Icons.check_circle, size: 120 * k, color: _ok),
           SizedBox(height: 16 * k),
-          Text('Thank you!', style: TextStyle(fontSize: 72 * k, fontWeight: FontWeight.w800, color: Colors.white)),
+          Text('Thank you!', style: TextStyle(fontSize: 72 * k, fontWeight: FontWeight.w800, color: _ink)),
           SizedBox(height: 12 * k),
           Text('Paid  ${_rand(((_s['total'] as num?) ?? 0))}',
-              style: TextStyle(fontSize: 34 * k, color: Colors.white70)),
+              style: TextStyle(fontSize: 34 * k, color: _soft)),
           if (change > 0.005) ...[
             SizedBox(height: 28 * k),
-            Text('Your change', style: TextStyle(fontSize: 30 * k, color: Brand.gold)),
-            Text(_rand(change), style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: Colors.white)),
+            Text('Your change', style: TextStyle(fontSize: 30 * k, color: _soft)),
+            Text(_rand(change), style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: _ink)),
           ],
         ]),
       );
     } else {
+      final fg = _walls.isEmpty ? _ink : Colors.white;
       final welcome = Column(mainAxisSize: MainAxisSize.min, children: [
         _logo(160 * k),
         SizedBox(height: 28 * k),
-        Text('Welcome', style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: Colors.white)),
+        Text('Welcome', style: TextStyle(fontSize: 80 * k, fontWeight: FontWeight.w800, color: fg)),
         if (company.isNotEmpty)
-          Text(company, style: TextStyle(fontSize: 36 * k, color: Brand.gold, fontWeight: FontWeight.w600)),
+          Text(company, style: TextStyle(fontSize: 36 * k, color: fg, fontWeight: FontWeight.w600)),
       ]);
       body = _walls.isEmpty
           ? Center(child: welcome)
@@ -231,7 +241,7 @@ class _DisplayScreenState extends State<_DisplayScreen> {
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 56 * k, vertical: 32 * k),
                   decoration: BoxDecoration(
-                      color: const Color(0xB31A2F6C), borderRadius: BorderRadius.circular(28 * k)),
+                      color: const Color(0xCC1F2933), borderRadius: BorderRadius.circular(28 * k)),
                   child: welcome,
                 ),
               ),
@@ -239,7 +249,7 @@ class _DisplayScreenState extends State<_DisplayScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Brand.navy,
+      backgroundColor: _page,
       body: SafeArea(
         child: Column(children: [
           if (mode == 'order')
@@ -251,9 +261,9 @@ class _DisplayScreenState extends State<_DisplayScreen> {
                 Expanded(
                   child: Text(company,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 32 * k, fontWeight: FontWeight.w800, color: Colors.white)),
+                      style: TextStyle(fontSize: 32 * k, fontWeight: FontWeight.w800, color: _ink)),
                 ),
-                Text('Your order', style: TextStyle(fontSize: 26 * k, color: Brand.gold)),
+                Text('Your order', style: TextStyle(fontSize: 28 * k, fontWeight: FontWeight.w700, color: _soft)),
               ]),
             ),
           Expanded(child: body),

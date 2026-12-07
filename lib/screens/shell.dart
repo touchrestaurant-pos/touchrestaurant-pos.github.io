@@ -314,7 +314,7 @@ class _ShellState extends State<Shell> {
                 ),
               if (PowerCheck.uncleanLastTime && const ['admin', 'supervisor'].contains(auth.role))
                 Material(
-                  color: const Color(0xFFE8F0FE),
+                  color: Brand.tint,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     child: Row(children: [
@@ -376,7 +376,7 @@ class _ShellState extends State<Shell> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                         child: Text(tabs[i].group.toUpperCase(),
-                            style: const TextStyle(color: Color(0xFF7F8DB5), fontSize: 11, fontWeight: FontWeight.w800)),
+                            style: TextStyle(color: Color.lerp(Brand.navy, Colors.white, 0.55)!, fontSize: 11, fontWeight: FontWeight.w800)),
                       ),
                     ListTile(
                       leading: Icon(tabs[i].icon,
@@ -444,7 +444,7 @@ class _SideMenu extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(6, 14, 6, 4),
           child: Text(t.group.toUpperCase(),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF7F8DB5), fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+              style: TextStyle(color: Color.lerp(Brand.navy, Colors.white, 0.55)!, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
         ));
       }
       final selected = i == index;

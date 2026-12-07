@@ -11,8 +11,8 @@ import '../platform/alerts.dart';
 import '../theme.dart';
 
 Color get _bg => Brand.navyDark;
-const _card = Color(0xFF1E3478);
-const _line = Color(0xFF34498A);
+Color get _card => Color.lerp(Brand.navy, Colors.white, 0.08)!;
+Color get _line => Color.lerp(Brand.navy, Colors.white, 0.20)!;
 Color get _soft => Brand.line;
 const _green = Color(0xFF1E7A4A);
 const _amber = Color(0xFFF2B230);
@@ -460,7 +460,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
           ),
           Container(
             padding: EdgeInsets.fromLTRB(12 * s, 8 * s, 12 * s, 12 * s),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: _line))),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: _line))),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -540,7 +540,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
                     decoration: BoxDecoration(
                       color: l.done ? _ok : Colors.transparent,
                       borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: l.done ? _ok : const Color(0xFF8FA0CC), width: 2),
+                      border: Border.all(color: l.done ? _ok : Brand.line, width: 2),
                     ),
                     child: l.done ? Icon(Icons.check, size: 22 * s, color: const Color(0xFF0E2A1B)) : null,
                   ),

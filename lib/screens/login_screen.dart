@@ -431,8 +431,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
       ]),
       const SizedBox(height: 6),
-      const Text('Press and hold a name to remove it from this till.',
-          textAlign: TextAlign.center, style: TextStyle(color: Color(0x99B8C3DE), fontSize: 11)),
+      Text('Press and hold a name to remove it from this till.',
+          textAlign: TextAlign.center, style: TextStyle(color: Brand.line.withAlpha(0x99), fontSize: 11)),
       const SizedBox(height: 16),
       Row(children: [
         Expanded(child: Divider(color: Color(0x33FFFFFF))),

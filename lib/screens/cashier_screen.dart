@@ -1415,7 +1415,7 @@ class _CashierScreenState extends State<CashierScreen> {
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
-                        color: last ? const Color(0xFFF4F7FF) : Colors.transparent,
+                        color: last ? Brand.tint : Colors.transparent,
                         padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1703,7 +1703,7 @@ class _ProductTile extends StatelessWidget {
     final low = !out && left < 10;
     final selected = inCart > 0;
     return Material(
-      color: out ? const Color(0xFFDDE2EE) : (selected ? const Color(0xFFEAEFFA) : Colors.white),
+      color: out ? Brand.border : (selected ? Brand.tint : Colors.white),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: selected ? Brand.navy : Brand.border, width: selected ? 2 : 1),
@@ -1813,7 +1813,7 @@ class _QtyButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           style: IconButton.styleFrom(
             foregroundColor: danger ? Brand.red : Brand.navy,
-            side: BorderSide(color: danger ? const Color(0xFFF0B4B4) : const Color(0xFFC3CBDD)),
+            side: BorderSide(color: danger ? const Color(0xFFF0B4B4) : Brand.line),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           icon: Icon(icon, size: 22),

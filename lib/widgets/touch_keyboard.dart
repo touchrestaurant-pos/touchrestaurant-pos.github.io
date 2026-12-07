@@ -85,7 +85,7 @@ class _KeyboardPanelState extends State<_KeyboardPanel> {
 
   static Color get _bg => Brand.navyDark;
   static Color get _key => Brand.tint;
-  static const _dark = Color(0xFF2B4182);
+  static Color get _dark => Color.lerp(Brand.navy, Colors.white, 0.14)!;
   static Color get _gold => Brand.gold;
 
   EditableTextState get t => widget.target;
