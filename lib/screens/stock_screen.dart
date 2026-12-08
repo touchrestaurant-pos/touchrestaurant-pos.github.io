@@ -1501,7 +1501,8 @@ class _SuppliersTabState extends State<_SuppliersTab> {
     final total = list.fold<double>(0.0, (s, r) => s + _owing('${r['id']}'));
     await Printing.layoutPdf(
       name: 'Creditors-list',
-      onLayout: (_) => partyListPdf(
+      onLayout: (f) => partyListPdf(
+        format: f,
         title: 'Suppliers (creditors)',
         headers: const ['Supplier', 'Contact', 'Terms', 'Bought', 'Paid', 'We owe'],
         rows: [

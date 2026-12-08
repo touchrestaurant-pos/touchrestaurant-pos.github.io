@@ -26,3 +26,4 @@ pubspec.lock
 # Secrets - never commit service-role keys or passwords
 .env
 *.secret
+build/test_pdfs/

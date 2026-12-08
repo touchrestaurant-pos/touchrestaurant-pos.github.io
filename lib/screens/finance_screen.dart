@@ -511,7 +511,8 @@ class _SuppliersTabState extends State<_SuppliersTab> {
     final owing = suppliers.fold<double>(0.0, (s, r) => s + n(r['owing']).toDouble());
     await Printing.layoutPdf(
       name: 'Creditors-list',
-      onLayout: (_) => partyListPdf(
+      onLayout: (f) => partyListPdf(
+        format: f,
         title: 'Creditors (what we owe suppliers)',
         headers: const ['Supplier', 'Bought', 'Paid', 'Owing'],
         rows: [for (final r in suppliers) ['${r['name']}', money(n(r['purchased'])), money(n(r['paid'])), money(n(r['owing']))]],

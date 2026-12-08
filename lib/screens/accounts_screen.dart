@@ -485,7 +485,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final od = list.fold<double>(0.0, (t, r) => t + n(r['overdue']).toDouble());
     await Printing.layoutPdf(
       name: 'Debtors-list',
-      onLayout: (_) => partyListPdf(
+      onLayout: (f) => partyListPdf(
+        format: f,
         title: 'Customer accounts (debtors)',
         headers: const ['Customer', 'Account', 'Status', 'Terms', 'Limit', 'Overdue', 'Balance'],
         rows: [

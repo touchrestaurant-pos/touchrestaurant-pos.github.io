@@ -382,6 +382,7 @@ Uint8List ledgerCsv(Ledger g) {
 
 /// A printed list of everybody and what they owe, or are owed.
 Future<Uint8List> partyListPdf({
+  PdfPageFormat? format,
   required String title,
   required List<String> headers,
   required List<List<String>> rows,
@@ -398,7 +399,9 @@ Future<Uint8List> partyListPdf({
   final now = DateTime.now();
   final doc = pw.Document(title: title, author: _co('name'));
   doc.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4.landscape,
+    // The page the print window asks for (A4 upright unless the person turns it sideways); the columns
+    // share the page width and long text wraps, so nothing runs off the edge.
+    pageFormat: format ?? PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(28),
     footer: (c) => pw.Align(
         alignment: pw.Alignment.centerRight,
@@ -412,6 +415,10 @@ Future<Uint8List> partyListPdf({
         headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
         cellStyle: const pw.TextStyle(fontSize: 9),
         headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+        columnWidths: {
+          for (var i = 0; i < headers.length; i++)
+            i: pw.FlexColumnWidth(i == 0 ? 3 : (i == 1 && headers.length > 4 ? 3 : 1.4)),
+        },
         cellAlignments: {for (var i = 2; i < headers.length; i++) i: pw.Alignment.centerRight},
         headers: headers,
         data: [...rows, if (totals.isNotEmpty) totals],
