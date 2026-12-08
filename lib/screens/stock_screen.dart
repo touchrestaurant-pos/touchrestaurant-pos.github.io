@@ -143,6 +143,25 @@ class _LevelsTabState extends State<_LevelsTab> {
     if (mounted) setState(() {});
   }
 
+  /// The admin has checked these batches (or written them off): stop warning about them.
+  /// A new delivery with a near expiry date still shows its own warning.
+  Future<void> _ackExpiry(BuildContext context, List<Map<String, dynamic>> shown, Set<String> acked) async {
+    final next = {...acked, for (final l in shown) '${l['id']}'}.toList();
+    final keep = next.length > 300 ? next.sublist(next.length - 300) : next;
+    try {
+      await Modules.set({'ack_expiry': keep});
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expiry warning cleared.')));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Could not save that. Try again in a moment.')));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -180,10 +199,13 @@ class _LevelsTabState extends State<_LevelsTab> {
         final today = DateTime.now();
         final soon = DateTime(today.year, today.month, today.day + 3);
         final posted = {for (final g in LocalStore.rows('grvs')) if (g['status'] == 'posted') g['id']: g};
+        // Batches the admin has already dealt with (pressed OK), kept with the company settings.
+        final acked = {for (final x in Modules.value<List>('ack_expiry', const []) ) '$x'};
         final expiring = LocalStore.rows('grv_lines').where((l) {
           final d = DateTime.tryParse('${l['expiry_date'] ?? ''}');
           final it = LocalStore.row('stock_items', l['stock_item_id']);
           return d != null &&
+              !acked.contains('${l['id']}') &&
               posted.containsKey(l['grv_id']) &&
               !d.isAfter(soon) &&
               d.isAfter(today.subtract(const Duration(days: 7))) &&
@@ -198,8 +220,18 @@ class _LevelsTabState extends State<_LevelsTab> {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Use first: expired or expiring within 3 days',
-                      style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF7A4B00))),
+                  Row(children: [
+                    const Expanded(
+                      child: Text('Use first: expired or expiring within 3 days',
+                          style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF7A4B00))),
+                    ),
+                    if (AuthService.instance.role == 'admin')
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                        onPressed: () => _ackExpiry(context, expiring, acked),
+                        child: const Text('OK, done'),
+                      ),
+                  ]),
                   for (final l in expiring.take(8))
                     Builder(builder: (_) {
                       final d = DateTime.tryParse('${l['expiry_date']}');
