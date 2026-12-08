@@ -345,27 +345,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ],
             ),
           ),
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: Brand.navy,
-            indicatorColor: Brand.gold,
-            tabs: [
-              Tab(text: 'Sales'),
-              Tab(text: 'Products'),
-              Tab(text: 'Staff'),
-              Tab(text: 'Buying list'),
-              Tab(text: 'Stock usage'),
-              Tab(text: 'Stock value & purchases'),
-              Tab(text: 'Cancelled orders'),
-              Tab(text: 'Profit'),
-              Tab(text: 'Trends'),
-              Tab(text: 'Discounts & refunds'),
-              Tab(text: 'Slow sellers'),
-              Tab(text: 'Till money'),
-              Tab(text: 'Cash flow'),
-            ],
-          ),
+          const _ScrollTabs(labels: [
+            'Sales',
+            'Products',
+            'Staff',
+            'Buying list',
+            'Stock usage',
+            'Stock value & purchases',
+            'Cancelled orders',
+            'Profit',
+            'Trends',
+            'Discounts & refunds',
+            'Slow sellers',
+            'Till money',
+            'Cash flow',
+          ]),
           Expanded(
             child: _loading && _data == null
                 ? const Center(child: CircularProgressIndicator())
@@ -378,19 +372,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     : Stack(
                         children: [
                           TabBarView(children: [
-                            _sales(),
-                            _products(),
-                            _staff(),
-                            _buying(),
-                            _usage(),
-                            _valuation(),
-                            _voids(),
-                            ProfitReport(data: _data ?? const {}),
-                            TrendsReport(data: _data ?? const {}),
-                            DiscountsReport(data: _data ?? const {}, refunds: _refunds),
-                            SlowSellersReport(data: _data ?? const {}),
-                            TillMoneyReport(range: _loaded ?? _range()),
-                            CashFlowReport(range: _loaded ?? _range()),
+                            _PageScroll(_sales()),
+                            _PageScroll(_products()),
+                            _PageScroll(_staff()),
+                            _PageScroll(_buying()),
+                            _PageScroll(_usage()),
+                            _PageScroll(_valuation()),
+                            _PageScroll(_voids()),
+                            _PageScroll(ProfitReport(data: _data ?? const {})),
+                            _PageScroll(TrendsReport(data: _data ?? const {})),
+                            _PageScroll(DiscountsReport(data: _data ?? const {}, refunds: _refunds)),
+                            _PageScroll(SlowSellersReport(data: _data ?? const {})),
+                            _PageScroll(TillMoneyReport(range: _loaded ?? _range())),
+                            _PageScroll(CashFlowReport(range: _loaded ?? _range())),
                           ]),
                           if (_loading) const LinearProgressIndicator(),
                           if (_cachedAt != null)
@@ -1044,4 +1038,98 @@ class _ReportsScreenState extends State<ReportsScreen> {
             note: 'Refunds are taken off the drawer in the cash-up on the day they are given.'),
     ]);
   }
+}
+
+
+/// The report tabs as a scrolling strip with a scroll bar that is always visible, so it is clear
+/// there are more tabs to the right.
+class _ScrollTabs extends StatefulWidget {
+  const _ScrollTabs({required this.labels});
+  final List<String> labels;
+
+  @override
+  State<_ScrollTabs> createState() => _ScrollTabsState();
+}
+
+class _ScrollTabsState extends State<_ScrollTabs> {
+  final _c = ScrollController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: tc,
+      builder: (context, _) => Container(
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Brand.border))),
+        child: Scrollbar(
+          controller: _c,
+          thumbVisibility: true,
+          trackVisibility: true,
+          thickness: 8,
+          child: SingleChildScrollView(
+            controller: _c,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(children: [
+              const SizedBox(width: 12),
+              for (var i = 0; i < widget.labels.length; i++)
+                InkWell(
+                  onTap: () => tc.animateTo(i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: tc.index == i ? Brand.gold : Colors.transparent, width: 3))),
+                    child: Text(widget.labels[i],
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: tc.index == i ? Brand.navy : Brand.muted)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One report page with its own up-and-down scroll bar that is always visible.
+class _PageScroll extends StatefulWidget {
+  const _PageScroll(this.child);
+  final Widget child;
+
+  @override
+  State<_PageScroll> createState() => _PageScrollState();
+}
+
+class _PageScrollState extends State<_PageScroll> {
+  final _c = ScrollController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: PrimaryScrollController(
+          controller: _c,
+          child: Scrollbar(
+            controller: _c,
+            thumbVisibility: true,
+            trackVisibility: true,
+            thickness: 10,
+            child: widget.child,
+          ),
+        ),
+      );
 }
