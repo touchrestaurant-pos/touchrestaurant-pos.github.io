@@ -759,7 +759,6 @@ class _StocktakeEditorState extends State<_StocktakeEditor> {
       return Center(child: Text('Nothing to show.', style: TextStyle(color: Brand.muted)));
     }
     return Scrollbar(
-      thumbVisibility: true,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: SingleChildScrollView(
@@ -898,12 +897,12 @@ class _BatchDialogState extends State<_BatchDialog> {
     super.initState();
     final items = LocalStore.rows('stock_items').where((i) => i['active'] != false).toList()
       ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
-    _byCat = {};
+    final grouped = <String, List<Map<String, dynamic>>>{};
     for (final i in items) {
-      _byCat.putIfAbsent(_catOf(i), () => []).add(i);
+      grouped.putIfAbsent(_catOf(i), () => []).add(i);
     }
-    final keys = _byCat.keys.toList()..sort();
-    _byCat = {for (final k in keys) k: _byCat[k]!};
+    final keys = grouped.keys.toList()..sort();
+    _byCat = {for (final k in keys) k: grouped[k]!};
   }
 
   int get _total => _byCat.values.fold(0, (s, l) => s + l.length);
