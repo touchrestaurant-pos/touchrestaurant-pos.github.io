@@ -41,4 +41,14 @@ void main() {
       await File('build/test_pdfs/count_${v ? 'values' : 'blank'}.pdf').writeAsBytes(bytes);
     }
   });
+
+  test('posted stock-take report builds', () async {
+    final rows = [
+      for (var i = 0; i < 40; i++)
+        ReportRow(i < 20 ? 'Dairy' : 'Other', 'Item $i', 'g', '${i * 10}', i % 5 == 0 ? '' : '${i * 10 - 3}', i % 5 == 0 ? '' : '-3', i % 5 == 0 ? '' : 'R1.20')
+    ];
+    final bytes = await stocktakeReportPdf(batch: 'Dairy, Other', date: '2026-12-08', rows: rows, summary: 'Counted 32 of 40 items.');
+    expect(bytes.length, greaterThan(1000));
+    await File('build/test_pdfs/report.pdf').writeAsBytes(bytes);
+  });
 }
