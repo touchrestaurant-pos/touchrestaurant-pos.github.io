@@ -332,6 +332,10 @@ class _MenuScreenState extends State<MenuScreen> {
                   FilledButton(onPressed: changed ? () => Navigator.pop(ctx, 'price') : null, child: const Text('Save price')),
                   FilledButton.tonal(onPressed: () => Navigator.pop(ctx, 'recipe'), child: const Text('Edit recipe')),
                   OutlinedButton(onPressed: () => Navigator.pop(ctx, 'edit'), child: const Text('Edit item')),
+                  OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: Brand.red, side: BorderSide(color: Brand.red)),
+                      onPressed: () => Navigator.pop(ctx, 'delete'),
+                      child: const Text('Delete item')),
                 ]),
               ]),
             ),
@@ -350,6 +354,7 @@ class _MenuScreenState extends State<MenuScreen> {
     }
     if (action == 'recipe') await _editRecipe(context, p);
     if (action == 'edit') await _editProduct(context, p, cats);
+    if (action == 'delete') await _deleteProduct(context, p);
   }
 
   // ---- categories ----------------------------------------------------------
@@ -357,6 +362,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _editCategory(BuildContext context, Map<String, dynamic>? c) async {
     final name = TextEditingController(text: '${c?['name'] ?? ''}');
     bool active = c?['active'] != false;
+    var wantsDelete = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -378,6 +384,14 @@ class _MenuScreenState extends State<MenuScreen> {
             ]),
           ),
           actions: [
+            if (c != null)
+              TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Brand.red),
+                  onPressed: () {
+                    wantsDelete = true;
+                    Navigator.pop(ctx, false);
+                  },
+                  child: const Text('Delete')),
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(
                 onPressed: name.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true),
@@ -386,6 +400,10 @@ class _MenuScreenState extends State<MenuScreen> {
         ),
       ),
     );
+    if (wantsDelete && c != null && context.mounted) {
+      await _deleteCategory(context, c);
+      return;
+    }
     if (ok != true || !context.mounted) return;
     await _online(context, () async {
       if (c == null) {
@@ -395,6 +413,86 @@ class _MenuScreenState extends State<MenuScreen> {
         await AppDb.from('categories').update({'name': name.text.trim(), 'active': active}).eq('id', c['id']);
       }
     });
+  }
+
+  Future<bool> _confirm(BuildContext context, String title, String body, String yes) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Brand.red),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(yes)),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  /// An item that was never sold can be deleted for good. A sold item stays in the history, so it
+  /// can only be switched off (it then leaves the till but old sales and reports stay correct).
+  Future<void> _deleteProduct(BuildContext context, Map<String, dynamic> p) async {
+    final id = p['id'];
+    var sold = false;
+    try {
+      final rows = await AppDb.from('order_items').select('id').eq('product_id', id).limit(1);
+      sold = (rows as List).isNotEmpty;
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(dbErrorText(e, 'Could not check the sales history. Connect and try again.'))));
+      return;
+    }
+    if (!context.mounted) return;
+    if (sold) {
+      final off = await _confirm(
+          context,
+          'Cannot delete "${p['name']}"',
+          'This item has been sold before, so it must stay in the sales history and reports. '
+              'You can switch it off instead: it disappears from the till and the menu list.',
+          'Switch it off');
+      if (!off || !context.mounted) return;
+      await _online(context, () async {
+        await AppDb.from('products').update({'active': false}).eq('id', id);
+      });
+      return;
+    }
+    final yes = await _confirm(context, 'Delete "${p['name']}"?',
+        'It has never been sold. Its recipe is deleted with it. This cannot be undone.', 'Delete');
+    if (!yes || !context.mounted) return;
+    final done = await _online(context, () async {
+      await AppDb.from('products').delete().eq('id', id);
+    });
+    if (done && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"${p['name']}" deleted')));
+    }
+  }
+
+  /// A category can be deleted only when it has no items left in it.
+  Future<void> _deleteCategory(BuildContext context, Map<String, dynamic> c) async {
+    final count = LocalStore.rows('products').where((p) => p['category_id'] == c['id']).length;
+    if (count > 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Cannot delete "${c['name']}"'),
+          content: Text('It still has $count item${count == 1 ? '' : 's'}. Move or delete them first, '
+              'or switch the category off with "Show on the till".'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+      return;
+    }
+    final yes = await _confirm(context, 'Delete category "${c['name']}"?', 'This cannot be undone.', 'Delete');
+    if (!yes || !context.mounted) return;
+    await _online(context, () async {
+      await AppDb.from('categories').delete().eq('id', c['id']);
+    });
+    if (mounted && _cat == c['id']) setState(() => _cat = 'all');
   }
 
   // ---- products ------------------------------------------------------------
