@@ -98,6 +98,13 @@ class _CashierScreenState extends State<CashierScreen> {
     );
   }
 
+  /// A phone-sized screen (a waiter's phone), not a till or tablet.
+  bool get _phoneSized {
+    final v = WidgetsBinding.instance.platformDispatcher.views;
+    if (v.isEmpty) return false;
+    return v.first.physicalSize.width / v.first.devicePixelRatio < 700;
+  }
+
   /// True when an admin has already closed today at the cash-up. Sales are still
   /// accepted (a till must never refuse a customer), but they will not be in the
   /// frozen day-end summary, so the cashier is told.
@@ -109,7 +116,8 @@ class _CashierScreenState extends State<CashierScreen> {
     super.initState();
     _checkDayClosed();
     _closedTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDayClosed());
-    if (FloorPlan.enabled && waiterPhone) _view = 'tables';
+    // The till always opens on the menu. Only a phone set up as a Waiter device opens on the tables.
+    if (FloorPlan.enabled && waiterPhone && _phoneSized) _view = 'tables';
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
@@ -557,7 +565,7 @@ class _CashierScreenState extends State<CashierScreen> {
 
   void _clear() => setState(() {
         // Floor plan module: after a table's order, back to the floor plan for the next table.
-        if (FloorPlan.enabled && (_type == 'eat_in' || waiterPhone)) _view = 'tables';
+        if (FloorPlan.enabled && (_type == 'eat_in' || (waiterPhone && _phoneSized))) _view = 'tables';
         _guests = null;
         _channel = null;
         _cart.clear();

@@ -4,5 +4,5 @@
 /// For every new release change BOTH this and `version:` in pubspec.yaml (Windows also shows it
 /// under the program's Properties > Details). test/version_test.dart checks that they match.
 /// The version is the release date: year.month.day.
-const appVersion = '2026.12.6';
-const appBuildDate = '6 December 2026';
+const appVersion = '2026.12.8';
+const appBuildDate = '8 December 2026';
