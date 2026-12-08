@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/brand_mark.dart' show companyDisplayName;
 import '../auth/auth_service.dart';
 import 'report_charts.dart';
+import 'report_extras.dart';
 import 'till_reports.dart';
 import '../data/app_db.dart';
 import '../data/db_error.dart';
@@ -162,6 +163,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           'p_to': range.start.toUtc().toIso8601String(),
         });
         _prev = Map<String, dynamic>.from(prev as Map);
+        _data!['previous'] = _prev;
       } catch (_) {
         _prev = null;
       }
@@ -185,6 +187,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _refunds = saved['refunds'] == null ? null : Map<String, dynamic>.from(_deep(saved['refunds']) as Map);
         _loaded = DateTimeRange(start: DateTime.parse('${saved['from']}'), end: DateTime.parse('${saved['to']}'));
         _cachedAt = DateTime.tryParse('${saved['at']}');
+        _prev = _data!['previous'] is Map ? Map<String, dynamic>.from(_data!['previous'] as Map) : null;
       }
     }
     if (mounted) setState(() => _loading = false);
@@ -250,7 +253,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     final range = _loaded;
     return DefaultTabController(
-      length: 9,
+      length: 13,
       child: Column(
         children: [
           Padding(
@@ -355,6 +358,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               Tab(text: 'Stock usage'),
               Tab(text: 'Stock value & purchases'),
               Tab(text: 'Cancelled orders'),
+              Tab(text: 'Profit'),
+              Tab(text: 'Trends'),
+              Tab(text: 'Discounts & refunds'),
+              Tab(text: 'Slow sellers'),
               Tab(text: 'Till money'),
               Tab(text: 'Cash flow'),
             ],
@@ -378,6 +385,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             _usage(),
                             _valuation(),
                             _voids(),
+                            ProfitReport(data: _data ?? const {}),
+                            TrendsReport(data: _data ?? const {}),
+                            DiscountsReport(data: _data ?? const {}, refunds: _refunds),
+                            SlowSellersReport(data: _data ?? const {}),
                             TillMoneyReport(range: _loaded ?? _range()),
                             CashFlowReport(range: _loaded ?? _range()),
                           ]),

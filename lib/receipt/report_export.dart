@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../data/repo.dart';
+import 'report_extras_data.dart';
 
 class ReportTable {
   ReportTable(this.title, this.headers, this.rows);
@@ -21,6 +22,10 @@ const reportTabNames = [
   'Stock usage',
   'Stock value and purchases',
   'Cancelled orders and refunds',
+  'Profit',
+  'Trends',
+  'Discounts and refunds',
+  'Slow sellers',
 ];
 
 List<Map<String, dynamic>> _l(Map<String, dynamic>? d, String k) =>
@@ -47,6 +52,9 @@ List<ReportTable> reportTables(int tab, Map<String, dynamic> d, Map<String, dyna
   const types = {'eat_in': 'Eat in', 'take_away': 'Take away', 'delivery': 'Delivery'};
   String method(dynamic x) => methodLabel(x);
 
+  if (tab >= 7) {
+    return [for (final t in extraTables(tab, d, refunds, pretty: pretty)) ReportTable(t.title, t.headers, t.rows)];
+  }
   // Tab 2 is the staff report; the ones after it keep their old numbers below.
   if (tab == 2) {
     return [
